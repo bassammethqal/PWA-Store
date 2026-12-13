@@ -521,6 +521,8 @@ export const HomepageCurationSection: React.FC = () => {
   const [banners, setBanners] = useState<AdminBannerItem[]>([]);
   const [sections, setSections] = useState<AdminHomepageSectionItem[]>([]);
   const [apps, setApps] = useState<AppCardItem[]>([]);
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [sectionEdits, setSectionEdits] = useState<Record<string, { titleAr: string; titleEn: string; sortOrder: number }>>({});
   const [bannerForm, setBannerForm] = useState({
     titleAr: '',
     titleEn: '',
@@ -537,7 +539,14 @@ export const HomepageCurationSection: React.FC = () => {
       apiClient.get<ApiEnvelope<{ items: AppCardItem[] }>>('/apps', { params: { perPage: 40 } }),
     ]);
     if (bRes.data?.success && bRes.data.data) setBanners(bRes.data.data);
-    if (sRes.data?.success && sRes.data.data) setSections(sRes.data.data);
+    if (sRes.data?.success && sRes.data.data) {
+      setSections(sRes.data.data);
+      const editMap: Record<string, { titleAr: string; titleEn: string; sortOrder: number }> = {};
+      for (const sec of sRes.data.data) {
+        editMap[sec.id] = { titleAr: sec.titleAr, titleEn: sec.titleEn, sortOrder: sec.sortOrder };
+      }
+      setSectionEdits(editMap);
+    }
     if (aRes.data?.success && aRes.data.data) setApps(aRes.data.data.items);
   };
 
@@ -545,21 +554,44 @@ export const HomepageCurationSection: React.FC = () => {
     void loadAll();
   }, []);
 
-  const handleCreateBanner = async (e: React.FormEvent) => {
+  const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiClient.post('/admin/banners', {
+      const payload = {
         titleAr: bannerForm.titleAr,
         titleEn: bannerForm.titleEn || undefined,
         subtitleAr: bannerForm.subtitleAr || undefined,
         targetApplicationId: bannerForm.targetApplicationId || null,
         sortOrder: Number(bannerForm.sortOrder) || 0,
-      });
+      };
+      if (editingBannerId) {
+        await apiClient.patch(`/admin/banners/${editingBannerId}`, payload);
+        setFeedback(locale === 'ar' ? 'تم تحديث البنر بنجاح.' : 'Banner updated.');
+      } else {
+        await apiClient.post('/admin/banners', payload);
+        setFeedback(locale === 'ar' ? 'تمت إضافة البنر بنجاح.' : 'Banner created.');
+      }
+      setEditingBannerId(null);
       setBannerForm({ titleAr: '', titleEn: '', subtitleAr: '', targetApplicationId: '', sortOrder: 0 });
-      setFeedback(locale === 'ar' ? 'تمت إضافة البنر بنجاح.' : 'Banner created.');
       await loadAll();
     } catch (err) {
-      setFeedback(extractApiError(err, 'Failed to create banner'));
+      setFeedback(extractApiError(err, 'Failed to save banner'));
+    }
+  };
+
+  const handleSaveSectionMeta = async (s: AdminHomepageSectionItem) => {
+    const draft = sectionEdits[s.id];
+    if (!draft) return;
+    try {
+      await apiClient.patch(`/admin/homepage-sections/${s.id}`, {
+        titleAr: draft.titleAr,
+        titleEn: draft.titleEn,
+        sortOrder: Number(draft.sortOrder) || 0,
+      });
+      setFeedback(locale === 'ar' ? 'تم حفظ بيانات القسم.' : 'Section updated.');
+      await loadAll();
+    } catch (err) {
+      setFeedback(extractApiError(err, 'Failed to update section'));
     }
   };
 
@@ -614,7 +646,7 @@ export const HomepageCurationSection: React.FC = () => {
           {locale === 'ar' ? 'البنرات الترويجية' : 'Storefront Banners'}
         </h3>
 
-        <form onSubmit={(e) => void handleCreateBanner(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <form onSubmit={(e) => void handleSaveBanner(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <input
             required
             value={bannerForm.titleAr}
@@ -640,44 +672,86 @@ export const HomepageCurationSection: React.FC = () => {
               </option>
             ))}
           </select>
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {locale === 'ar' ? 'إضافة بنر' : 'Add Banner'}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {editingBannerId
+                ? locale === 'ar'
+                  ? 'حفظ التعديل'
+                  : 'Save Banner'
+                : locale === 'ar'
+                  ? 'إضافة بنر'
+                  : 'Add Banner'}
+            </button>
+            {editingBannerId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingBannerId(null);
+                  setBannerForm({ titleAr: '', titleEn: '', subtitleAr: '', targetApplicationId: '', sortOrder: 0 });
+                }}
+                className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold dark:bg-slate-800"
+              >
+                {locale === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            )}
+          </div>
         </form>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {banners.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-              <div>
-                <span className="font-bold text-[#182860] dark:text-white">{b.titleAr}</span>
-                {b.targetApplication && (
-                  <span className="ms-2 text-slate-500">→ {b.targetApplication.nameAr}</span>
-                )}
+          {banners.length === 0 ? (
+            <p className="py-3 text-xs text-slate-500">
+              {locale === 'ar' ? 'لا توجد بنرات مضافة بعد.' : 'No banners configured yet.'}
+            </p>
+          ) : (
+            banners.map((b) => (
+              <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                <div>
+                  <span className="font-bold text-[#182860] dark:text-white">{b.titleAr}</span>
+                  {b.targetApplication && (
+                    <span className="ms-2 text-slate-500">→ {b.targetApplication.nameAr}</span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingBannerId(b.id);
+                      setBannerForm({
+                        titleAr: b.titleAr,
+                        titleEn: b.titleEn || '',
+                        subtitleAr: b.subtitleAr || '',
+                        targetApplicationId: b.targetApplicationId || '',
+                        sortOrder: b.sortOrder,
+                      });
+                    }}
+                    className="rounded-lg border border-slate-200 px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  >
+                    {locale === 'ar' ? 'تعديل' : 'Edit'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleBanner(b)}
+                    className={`rounded-lg px-2.5 py-1 font-bold ${
+                      b.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {b.isActive ? (locale === 'ar' ? 'مفعل' : 'Active') : locale === 'ar' ? 'مخفي' : 'Hidden'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteBanner(b.id)}
+                    className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleToggleBanner(b)}
-                  className={`rounded-lg px-2.5 py-1 font-bold ${
-                    b.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {b.isActive ? (locale === 'ar' ? 'مفعل' : 'Active') : locale === 'ar' ? 'مخفي' : 'Hidden'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteBanner(b.id)}
-                  className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 
@@ -699,47 +773,99 @@ export const HomepageCurationSection: React.FC = () => {
                     key: {sec.key} · type: {sec.sectionType} · order: {sec.sortOrder}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={isReservedAd}
-                  onClick={() => void handleToggleSectionVisible(sec)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                    sec.isVisible ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                  } disabled:opacity-50`}
-                >
-                  {isReservedAd
-                    ? locale === 'ar'
-                      ? 'محجوز للإعلانات المستقبلية (معطل)'
-                      : 'Reserved Ad Slot (Phase 2+)'
-                    : sec.isVisible
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isReservedAd}
+                    onClick={() => void handleToggleSectionVisible(sec)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                      sec.isVisible ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                    } disabled:opacity-50`}
+                  >
+                    {isReservedAd
                       ? locale === 'ar'
-                        ? 'ظاهر'
-                        : 'Visible'
-                      : locale === 'ar'
-                        ? 'مخفي'
-                        : 'Hidden'}
-                </button>
+                        ? 'محجوز للإعلانات المستقبلية (معطل)'
+                        : 'Reserved Ad Slot (Phase 2+)'
+                      : sec.isVisible
+                        ? locale === 'ar'
+                          ? 'ظاهر'
+                          : 'Visible'
+                        : locale === 'ar'
+                          ? 'مخفي'
+                          : 'Hidden'}
+                  </button>
+                </div>
               </div>
+
+              {!isReservedAd && sectionEdits[sec.id] && (
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-4">
+                  <input
+                    value={sectionEdits[sec.id].titleAr}
+                    onChange={(e) =>
+                      setSectionEdits((prev) => ({
+                        ...prev,
+                        [sec.id]: { ...prev[sec.id], titleAr: e.target.value },
+                      }))
+                    }
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+                  />
+                  <input
+                    value={sectionEdits[sec.id].titleEn}
+                    onChange={(e) =>
+                      setSectionEdits((prev) => ({
+                        ...prev,
+                        [sec.id]: { ...prev[sec.id], titleEn: e.target.value },
+                      }))
+                    }
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    value={sectionEdits[sec.id].sortOrder}
+                    onChange={(e) =>
+                      setSectionEdits((prev) => ({
+                        ...prev,
+                        [sec.id]: { ...prev[sec.id], sortOrder: Number(e.target.value) },
+                      }))
+                    }
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveSectionMeta(sec)}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#FACC15] px-3 py-1.5 text-xs font-extrabold text-[#182860] hover:bg-yellow-300"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {locale === 'ar' ? 'حفظ القسم' : 'Save Section'}
+                  </button>
+                </div>
+              )}
 
               {sec.sectionType !== 'CATEGORIES' && !isReservedAd && (
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  {apps.slice(0, 12).map((a) => {
-                    const active = selectedIds.has(a.id);
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => void handleToggleSectionApp(sec, a.id)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                          active
-                            ? 'bg-[#2563EB] text-white'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {locale === 'ar' ? a.nameAr : a.nameEn}
-                      </button>
-                    );
-                  })}
+                  {apps.length === 0 ? (
+                    <span className="text-[11px] text-slate-400">
+                      {locale === 'ar' ? 'لا توجد تطبيقات منشورة بعد.' : 'No published apps available yet.'}
+                    </span>
+                  ) : (
+                    apps.slice(0, 12).map((a) => {
+                      const active = selectedIds.has(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => void handleToggleSectionApp(sec, a.id)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            active
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {locale === 'ar' ? a.nameAr : a.nameEn}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               )}
             </div>

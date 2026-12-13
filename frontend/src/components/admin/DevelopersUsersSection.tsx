@@ -32,6 +32,7 @@ export const DevelopersManagementSection: React.FC = () => {
   const canManage = hasPermission('developers.manage');
 
   const [tab, setTab] = useState<'requests' | 'profiles'>(canReview ? 'requests' : 'profiles');
+  const [reqStatusFilter, setReqStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [requests, setRequests] = useState<AdminDeveloperRequestItem[]>([]);
   const [developers, setDevelopers] = useState<AdminDeveloperProfileItem[]>([]);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
@@ -39,12 +40,16 @@ export const DevelopersManagementSection: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadRequests = async () => {
+  const loadRequests = async (filter = reqStatusFilter) => {
     if (!canReview) return;
     setLoading(true);
     try {
-      const res = await apiClient.get<ApiEnvelope<AdminDeveloperRequestItem[]>>('/admin/developers/requests');
+      const res = await apiClient.get<ApiEnvelope<AdminDeveloperRequestItem[]>>('/admin/developers/requests', {
+        params: filter === 'ALL' ? undefined : { status: filter },
+      });
       if (res.data?.success && res.data.data) setRequests(res.data.data);
+    } catch (err) {
+      setFeedback(extractApiError(err, 'Failed to load developer requests'));
     } finally {
       setLoading(false);
     }
@@ -64,9 +69,9 @@ export const DevelopersManagementSection: React.FC = () => {
   };
 
   useEffect(() => {
-    if (tab === 'requests') void loadRequests();
+    if (tab === 'requests') void loadRequests(reqStatusFilter);
     else void loadProfiles();
-  }, [tab]);
+  }, [tab, reqStatusFilter]);
 
   const handleApproveRequest = async (id: string) => {
     setFeedback(null);
@@ -164,7 +169,31 @@ export const DevelopersManagementSection: React.FC = () => {
       )}
 
       {tab === 'requests' && canReview ? (
-        loading ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['ALL', locale === 'ar' ? 'الكل' : 'All'],
+                ['PENDING', locale === 'ar' ? 'قيد المراجعة' : 'Pending'],
+                ['APPROVED', locale === 'ar' ? 'مقبول' : 'Approved'],
+                ['REJECTED', locale === 'ar' ? 'مرفوض' : 'Rejected'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setReqStatusFilter(val)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  reqStatusFilter === val
+                    ? 'bg-[#FACC15] text-[#182860] shadow-xs'
+                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {loading ? (
           <div className="h-44 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
         ) : requests.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[#111936]">
@@ -240,7 +269,8 @@ export const DevelopersManagementSection: React.FC = () => {
               </div>
             ))}
           </div>
-        )
+        )}
+      </>
       ) : (
         <div className="space-y-4">
           <div className="flex gap-2">

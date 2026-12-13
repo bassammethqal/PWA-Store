@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Edit3,
   Eye,
   EyeOff,
@@ -478,6 +480,19 @@ export const AppsManagementSection: React.FC = () => {
                 placeholder={locale === 'ar' ? 'اسم الناشر' : 'Publisher Name'}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
               />
+              {!editingId && developers.length > 0 && (
+                <select
+                  value={form.developerId}
+                  onChange={(e) => setForm({ ...form, developerId: e.target.value })}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+                >
+                  {developers.map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      {dev.displayName} {dev.studioName ? `(${dev.studioName})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
               {!editingId && (
                 <input
                   required
@@ -628,7 +643,7 @@ export const AppsManagementSection: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#2563EB] py-2.5 text-sm font-bold text-white hover:bg-[#1D4ED8]"
+              className="w-full rounded-xl bg-[#FACC15] py-2.5 text-sm font-extrabold text-[#182860] shadow-sm transition hover:bg-yellow-300"
             >
               {locale === 'ar' ? 'حفظ التطبيق' : 'Save Application'}
             </button>
@@ -739,6 +754,31 @@ export const CategoriesManagementSection: React.FC = () => {
     }
   };
 
+  const handleToggleActive = async (cat: AdminCategoryItem) => {
+    setFeedback(null);
+    try {
+      await apiClient.patch(`/admin/categories/${cat.id}`, { isActive: !cat.isActive });
+      await load();
+    } catch (err) {
+      setFeedback(extractApiError(err, 'Failed to update category'));
+    }
+  };
+
+  const handleMoveOrder = async (idx: number, direction: -1 | 1) => {
+    const swapIdx = idx + direction;
+    if (swapIdx < 0 || swapIdx >= items.length) return;
+    const reordered = [...items];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(swapIdx, 0, moved);
+    const payload = reordered.map((c, i) => ({ id: c.id, sortOrder: (i + 1) * 10 }));
+    try {
+      await apiClient.patch('/admin/categories/reorder', { items: payload });
+      await load();
+    } catch (err) {
+      setFeedback(extractApiError(err, 'Reorder failed'));
+    }
+  };
+
   const parentCategories = items.filter((c) => !c.parentId);
 
   return (
@@ -803,6 +843,20 @@ export const CategoriesManagementSection: React.FC = () => {
           placeholder="Order"
           className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
         />
+        <input
+          value={form.descriptionAr}
+          onChange={(e) => setForm({ ...form, descriptionAr: e.target.value })}
+          placeholder={locale === 'ar' ? 'وصف مختصر للتصنيف (اختياري)' : 'Short Description (optional)'}
+          className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+        />
+        <label className="inline-flex items-center gap-2 px-1 text-xs font-bold text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={form.isActive}
+            onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+          />
+          {locale === 'ar' ? 'تصنيف ظاهر ومفعّل' : 'Active Category'}
+        </label>
         <div className="flex items-center gap-2">
           <button
             type="submit"
@@ -847,7 +901,7 @@ export const CategoriesManagementSection: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {items.map((cat) => (
+              {items.map((cat, idx) => (
                 <tr key={cat.id}>
                   <td className="py-2.5">
                     <div className="font-bold text-[#182860] dark:text-white">
@@ -858,10 +912,44 @@ export const CategoriesManagementSection: React.FC = () => {
                   <td className="py-2.5 text-slate-500">
                     {cat.parent ? (locale === 'ar' ? cat.parent.nameAr : cat.parent.nameEn) : '—'}
                   </td>
-                  <td className="py-2.5 font-mono">{cat.sortOrder}</td>
+                  <td className="py-2.5">
+                    <div className="inline-flex items-center gap-1 font-mono">
+                      <span>{cat.sortOrder}</span>
+                      <button
+                        type="button"
+                        title={locale === 'ar' ? 'تحريك للأعلى' : 'Move up'}
+                        disabled={idx === 0}
+                        onClick={() => void handleMoveOrder(idx, -1)}
+                        className="rounded border border-slate-200 p-0.5 text-slate-500 hover:bg-slate-50 disabled:opacity-30 dark:border-slate-700"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        title={locale === 'ar' ? 'تحريك للأسفل' : 'Move down'}
+                        disabled={idx === items.length - 1}
+                        onClick={() => void handleMoveOrder(idx, 1)}
+                        className="rounded border border-slate-200 p-0.5 text-slate-500 hover:bg-slate-50 disabled:opacity-30 dark:border-slate-700"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </td>
                   <td className="py-2.5 font-bold text-[#2563EB]">{cat._count?.applicationCategories ?? 0}</td>
                   <td className="py-2.5">
                     <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        title={cat.isActive ? (locale === 'ar' ? 'تعطيل' : 'Disable') : locale === 'ar' ? 'تفعيل' : 'Enable'}
+                        onClick={() => void handleToggleActive(cat)}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                          cat.isActive
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800'
+                        }`}
+                      >
+                        {cat.isActive ? (locale === 'ar' ? 'نشط' : 'Active') : locale === 'ar' ? 'معطل' : 'Hidden'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {

@@ -48,12 +48,13 @@ export const CategoriesPage: React.FC = () => {
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-5 shadow-xs transition hover:border-[#2563EB]/40 hover:shadow-md dark:border-slate-800 dark:bg-[#11192E]"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-[#FACC15]/80 hover:shadow-md dark:border-slate-800 dark:bg-[#11192E]"
             >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
               <div>
                 <div className="mb-3 flex items-center justify-between">
                   <Icon3D name={cat.slug} size={50} />
-                  <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#2563EB] dark:bg-blue-950/60 dark:text-[#38BDF8]">
+                  <span className="rounded-full border border-amber-300/70 bg-[#FACC15]/20 px-2.5 py-1 text-xs font-extrabold text-[#182860] dark:border-[#FACC15]/40 dark:bg-[#FACC15]/15 dark:text-[#FACC15]">
                     {cat.appsCount ?? 0} {locale === 'ar' ? 'تطبيق' : 'apps'}
                   </span>
                 </div>

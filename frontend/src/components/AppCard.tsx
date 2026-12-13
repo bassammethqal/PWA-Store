@@ -39,9 +39,9 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
     return (
       <Link
         to={`/apps/${app.slug}`}
-        className="group relative flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#2563EB]/45 hover:shadow-lg active:scale-[0.98] dark:border-slate-800 dark:bg-[#11192E]/95"
+        className="group relative flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#FACC15]/80 hover:shadow-lg active:scale-[0.98] dark:border-slate-800 dark:bg-[#11192E]/95"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#2563EB] to-[#38BDF8] opacity-0 transition group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
         <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-2xl bg-slate-100 shadow-xs ring-1 ring-slate-200/60 dark:bg-slate-800 dark:ring-slate-700">
           <img
             src={app.iconUrl || '/logo-icon.png'}
@@ -71,9 +71,9 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
   return (
     <article
       onClick={() => navigate(`/apps/${app.slug}`)}
-      className="group relative flex w-full min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white/95 p-4 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#2563EB]/45 hover:shadow-lg dark:border-slate-800 dark:bg-[#11192E]/95"
+      className="group relative flex w-full min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white/95 p-4 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#FACC15]/80 hover:shadow-lg dark:border-slate-800 dark:bg-[#11192E]/95"
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#FACC15] opacity-0 transition group-hover:opacity-100" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -140,7 +140,7 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
         <Link
           to={`/apps/${app.slug}`}
           onClick={(e) => e.stopPropagation()}
-          className="shrink-0 whitespace-nowrap rounded-full bg-[#2563EB] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#1D4ED8] active:scale-[0.97]"
+          className="shrink-0 whitespace-nowrap rounded-full bg-[#FACC15] px-3.5 py-1.5 text-[11px] font-extrabold text-[#182860] shadow-xs transition hover:bg-yellow-300 active:scale-[0.97]"
         >
           {t.app.install}
         </Link>

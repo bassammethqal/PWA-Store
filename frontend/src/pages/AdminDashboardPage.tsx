@@ -188,7 +188,10 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             {user?.roles.map((r) => (
-              <span key={r} className="rounded-full border border-white/20 bg-white/15 px-3 py-1 font-mono text-[11px] font-bold">
+              <span
+                key={r}
+                className="rounded-full border border-[#FACC15]/50 bg-[#FACC15]/20 px-3 py-1 font-mono text-[11px] font-bold text-[#FACC15]"
+              >
                 {r}
               </span>
             ))}
@@ -207,11 +210,11 @@ export const AdminDashboardPage: React.FC = () => {
               onClick={() => setActiveTab(item.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-[0.98] ${
                 active
-                  ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  ? 'border-b-2 border-[#FACC15] bg-gradient-to-r from-[#182860] to-[#2563EB] text-white shadow-sm ring-1 ring-[#FACC15]/60'
+                  : 'text-slate-600 hover:bg-[#FACC15]/15 hover:text-[#182860] dark:text-slate-300 dark:hover:bg-[#FACC15]/10 dark:hover:text-[#FACC15]'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FACC15]' : ''}`} />
               <span>{locale === 'ar' ? item.labelAr : item.labelEn}</span>
             </button>
           );

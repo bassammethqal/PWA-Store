@@ -15,8 +15,8 @@ export const StoreSidebar: React.FC = () => {
   const navClass = (active: boolean) =>
     `flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.98] ${
       active
-        ? 'bg-gradient-to-r from-[#2563EB]/95 to-[#1D4ED8]/95 text-white shadow-md shadow-blue-600/20 ring-1 ring-white/25 backdrop-blur-md'
-        : 'text-slate-700 hover:bg-white/65 hover:shadow-2xs dark:text-slate-100 dark:hover:bg-white/10'
+        ? 'border-s-4 border-[#FACC15] bg-gradient-to-r from-[#182860] to-[#2563EB] text-white shadow-md shadow-blue-600/20 ring-1 ring-[#FACC15]/50 backdrop-blur-md'
+        : 'text-slate-700 hover:bg-[#FACC15]/15 hover:text-[#182860] hover:shadow-2xs dark:text-slate-100 dark:hover:bg-[#FACC15]/10 dark:hover:text-[#FACC15]'
     }`;
 
   return (

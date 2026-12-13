@@ -305,10 +305,12 @@ async function seedHomepageAndSettings() {
   }
 }
 
-async function seedDevelopmentSampleData(categoryMap: Map<string, string>) {
-  if (process.env.NODE_ENV === 'production') return;
+async function seedCoreAccounts() {
+  if (process.env.NODE_ENV === 'production' && !process.env.SEED_ADMIN_PASSWORD) {
+    return null;
+  }
 
-  const demoPassword = process.env.SEED_DEMO_PASSWORD || 'PwaStore#2026';
+  const demoPassword = process.env.SEED_ADMIN_PASSWORD || process.env.SEED_DEMO_PASSWORD || 'PwaStore#2026';
   const passwordHash = await argon2.hash(demoPassword);
 
   const [superAdminRole, moderatorRole, developerRole, userRole] = await Promise.all([
@@ -357,6 +359,16 @@ async function seedDevelopmentSampleData(categoryMap: Map<string, string>) {
       isVerified: true,
     },
   });
+
+  return { devProfile, regularUser };
+}
+
+async function seedDevelopmentSampleData(
+  categoryMap: Map<string, string>,
+  accounts: { devProfile: { id: string }; regularUser: { id: string } },
+) {
+  if (process.env.NODE_ENV === 'production') return;
+  const { devProfile, regularUser } = accounts;
 
   const sampleApps = [
     {
@@ -744,7 +756,14 @@ async function main() {
   await seedRbac();
   const categoryMap = await seedCategories();
   await seedHomepageAndSettings();
-  await seedDevelopmentSampleData(categoryMap);
+  const accounts = await seedCoreAccounts();
+
+  if (process.env.SEED_SAMPLE_APPS === 'true' && accounts) {
+    console.log('SEED_SAMPLE_APPS=true detected; seeding sample applications...');
+    await seedDevelopmentSampleData(categoryMap, accounts);
+  } else {
+    console.log('Skipping demo sample applications (set SEED_SAMPLE_APPS=true to include them).');
+  }
   console.log('Seed completed successfully.');
 }
 

@@ -310,9 +310,27 @@ export class AdminService {
           orderBy: { createdAt: 'asc' },
         });
         if (!firstVerified) {
-          throw new BadRequestException('No developer profile available to own the application');
+          const actorUser = await this.prisma.user.findUnique({
+            where: { id: actorId },
+            include: { profile: true },
+          });
+          if (!actorUser) {
+            throw new BadRequestException('No developer profile available to own the application');
+          }
+          const autoProfile = await this.prisma.developerProfile.create({
+            data: {
+              userId: actorId,
+              displayName: actorUser.profile
+                ? `${actorUser.profile.firstName} ${actorUser.profile.lastName}`.trim()
+                : actorUser.username,
+              contactEmail: actorUser.email,
+              isVerified: true,
+            },
+          });
+          developerId = autoProfile.id;
+        } else {
+          developerId = firstVerified.id;
         }
-        developerId = firstVerified.id;
       }
     }
 

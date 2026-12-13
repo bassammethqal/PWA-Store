@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Globe, Moon, Search, Sun, User as UserIcon, X } from 'lucide-react';
+import { Bell, CheckCheck, Moon, Search, Star, Sun, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLocale } from '../contexts/LocaleContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -9,7 +9,7 @@ import { Icon3D } from './icons3d/Icon3D';
 import type { ApiEnvelope, AppCardItem, CategoryItem, NotificationItem } from '../types/api';
 
 export const StoreHeader: React.FC = () => {
-  const { locale, toggleLocale, t } = useLocale();
+  const { locale, t } = useLocale();
   const { isDark, toggleTheme } = useTheme();
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
@@ -77,6 +77,16 @@ export const StoreHeader: React.FC = () => {
   }, [mobileSearchOpen]);
 
   useEffect(() => {
+    const onOpenMobileSearch = () => {
+      setMobileSearchOpen(true);
+      setSuggestOpen(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('pwa-store:open-mobile-search', onOpenMobileSearch);
+    return () => window.removeEventListener('pwa-store:open-mobile-search', onOpenMobileSearch);
+  }, []);
+
+  useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setSuggestOpen(false);
@@ -117,7 +127,7 @@ export const StoreHeader: React.FC = () => {
       <div
         className={
           mobileMode
-            ? 'fixed inset-x-3 top-[116px] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl md:hidden dark:border-slate-700 dark:bg-[#11192E]'
+            ? 'fixed left-3 right-3 top-[116px] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl md:hidden dark:border-slate-700 dark:bg-[#11192E]'
             : 'absolute start-0 end-0 top-12 z-40 hidden max-h-[75dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl md:block dark:border-slate-700 dark:bg-[#11192E]'
         }
       >
@@ -140,10 +150,16 @@ export const StoreHeader: React.FC = () => {
                   className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-slate-200/70 dark:ring-slate-700"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                    {locale === 'ar' ? app.nameAr : app.nameEn}
-                  </p>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      {locale === 'ar' ? app.nameAr : app.nameEn}
+                    </p>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                      <Star className="h-3 w-3 fill-[#FACC15] text-[#F59E0B]" />
+                      {app.ratingAverage > 0 ? app.ratingAverage.toFixed(1) : '—'}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
                     <span className="truncate">{app.publisherName}</span>
                     {app.primaryCategory && (
                       <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -258,21 +274,11 @@ export const StoreHeader: React.FC = () => {
             aria-expanded={mobileSearchOpen}
             className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition md:hidden ${
               mobileSearchOpen
-                ? 'border-[#2563EB] bg-blue-50 text-[#2563EB] dark:border-[#38BDF8] dark:bg-blue-950/60 dark:text-[#38BDF8]'
+                ? 'border-[#FACC15] bg-[#FACC15]/20 text-[#182860] dark:border-[#FACC15] dark:bg-[#FACC15]/15 dark:text-[#FACC15]'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
             }`}
           >
             {mobileSearchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleLocale}
-            aria-label={t.status.switchLanguage}
-            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 sm:h-10 sm:w-auto sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <Globe className="h-4 w-4 text-[#2563EB] dark:text-[#38BDF8]" />
-            <span className="hidden md:inline">{t.status.switchLanguage}</span>
           </button>
 
           <button
@@ -294,7 +300,7 @@ export const StoreHeader: React.FC = () => {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F59E0B] px-1 text-[10px] font-extrabold text-white">
+                <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FACC15] px-1 text-[10px] font-extrabold text-[#182860] ring-1 ring-amber-400">
                   {unreadCount}
                 </span>
               )}
@@ -365,9 +371,9 @@ export const StoreHeader: React.FC = () => {
           {isAuthenticated && user ? (
             <Link
               to="/profile"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#182860] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] sm:h-10 sm:px-3.5 dark:bg-[#2563EB]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#FACC15]/70 bg-[#182860] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] sm:h-10 sm:px-3.5 dark:bg-[#2563EB]"
             >
-              <UserIcon className="h-3.5 w-3.5" />
+              <UserIcon className="h-3.5 w-3.5 text-[#FACC15]" />
               <span className="hidden sm:inline">
                 {user.profile?.firstName || user.username}
               </span>
@@ -375,7 +381,7 @@ export const StoreHeader: React.FC = () => {
           ) : (
             <Link
               to="/login"
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2563EB] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8] sm:h-10 sm:px-4"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FACC15] px-3.5 text-xs font-extrabold text-[#182860] shadow-sm shadow-amber-400/20 transition hover:bg-yellow-300 sm:h-10 sm:px-4"
             >
               <span>{t.nav.login}</span>
             </Link>

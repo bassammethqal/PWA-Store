@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { useLocale } from '../contexts/LocaleContext';
 import { BottomNav } from '../components/BottomNav';
-import { Footer } from '../components/Footer';
 import { StoreHeader } from '../components/StoreHeader';
 import { StoreSidebar } from '../components/StoreSidebar';
 
@@ -43,7 +42,6 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           <StoreSidebar />
           <main className="min-w-0 flex-1 overflow-x-hidden px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6 lg:pb-12">
             {children}
-            <Footer />
           </main>
         </div>
 

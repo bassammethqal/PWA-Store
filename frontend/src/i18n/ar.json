@@ -47,16 +47,16 @@
     "featuredBadge": "اختيار المحررين",
     "installNow": "تثبيت / فتح",
     "seeAll": "عرض الكل",
-    "pwaReadyBadge": "PWA فوري · بدون APK",
+    "pwaReadyBadge": "تطبيقات ويب فورية · بدون APK",
     "whyTitle": "لماذا تطبيقات الويب التقدمية؟",
     "featureFastTitle": "سرعة فائقة",
     "featureFastDesc": "تشغيل فوري بدون تحميل ملفات ضخمة.",
     "featureShieldTitle": "مراجعة وأمان",
-    "featureShieldDesc": "تطبيقات مفحوصة عبر HTTPS ومانيفست موثوق.",
+    "featureShieldDesc": "تطبيقات مفحوصة عبر HTTPS وملف تعريف موثوق.",
     "featureOfflineTitle": "دعم أوفلاين",
     "featureOfflineDesc": "تعمل بسلاسة حتى عند ضعف أو انقطاع الشبكة.",
     "featureDevicesTitle": "لكل الأجهزة",
-    "featureDevicesDesc": "Android وiPhone والأجهزة اللوحية والكمبيوتر."
+    "featureDevicesDesc": "يعمل على Android و iPhone والأجهزة اللوحية والكمبيوتر."
   },
   "app": {
     "install": "تثبيت التطبيق",
@@ -97,7 +97,7 @@
       "اضغط على زر المشاركة (Share) أسفل الشاشة.",
       "اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen)."
     ],
-    "androidGuideTitle": "على أجهزة Android والكمبيوتر (Chrome / Edge)",
+    "androidGuideTitle": "على أجهزة Android والكمبيوتر (Chrome و Edge)",
     "androidSteps": [
       "افتح رابط التطبيق في المتصفح.",
       "اضغط على أيقونة التثبيت في شريط العنوان أو قائمة المتصفح (⋮).",

@@ -8,12 +8,16 @@ export const BottomNav: React.FC = () => {
   const location = useLocation();
 
   const items = [
-    { to: '/', label: t.nav.home, icon: Home },
-    { to: '/categories', label: t.nav.categories, icon: Grid2X2 },
-    { to: '/search', label: t.nav.search, icon: Search },
-    { to: '/favorites', label: t.nav.favorites, icon: Heart },
-    { to: '/profile', label: t.nav.profile, icon: User },
+    { to: '/', label: t.nav.home, icon: Home, isSearch: false },
+    { to: '/categories', label: t.nav.categories, icon: Grid2X2, isSearch: false },
+    { to: '/search', label: t.nav.search, icon: Search, isSearch: true },
+    { to: '/favorites', label: t.nav.favorites, icon: Heart, isSearch: false },
+    { to: '/profile', label: t.nav.profile, icon: User, isSearch: false },
   ];
+
+  const handleSearchClick = () => {
+    window.dispatchEvent(new CustomEvent('pwa-store:open-mobile-search'));
+  };
 
   return (
     <nav
@@ -24,12 +28,32 @@ export const BottomNav: React.FC = () => {
         {items.map((item) => {
           const active = location.pathname === item.to;
           const Icon = item.icon;
+          if (item.isSearch) {
+            return (
+              <button
+                key={item.to}
+                type="button"
+                onClick={handleSearchClick}
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'border-t-2 border-[#FACC15] bg-[#FACC15]/10 font-extrabold text-[#182860] dark:bg-[#FACC15]/10 dark:text-[#FACC15]'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          }
+
           return (
             <Link
               key={item.to}
               to={item.to}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition ${
-                active ? 'text-[#2563EB] dark:text-[#38BDF8]' : 'text-slate-500 dark:text-slate-400'
+                active
+                  ? 'border-t-2 border-[#FACC15] bg-[#FACC15]/10 font-extrabold text-[#182860] dark:bg-[#FACC15]/10 dark:text-[#FACC15]'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               <Icon className="h-5 w-5" />
