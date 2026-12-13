@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Grid2X2, Heart, Home, Search, User } from 'lucide-react';
 import { useLocale } from '../contexts/LocaleContext';
+import { prefetchRoute } from '../lib/prefetch';
 
 export const BottomNav: React.FC = () => {
   const { t } = useLocale();
@@ -50,6 +51,9 @@ export const BottomNav: React.FC = () => {
             <Link
               key={item.to}
               to={item.to}
+              onTouchStart={() => prefetchRoute(item.to)}
+              onMouseEnter={() => prefetchRoute(item.to)}
+              onFocus={() => prefetchRoute(item.to)}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition ${
                 active
                   ? 'border-t-2 border-[#FACC15] bg-[#FACC15]/10 font-extrabold text-[#182860] dark:bg-[#FACC15]/10 dark:text-[#FACC15]'

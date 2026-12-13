@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -13,33 +13,18 @@ import {
 import { AppCard } from '../components/AppCard';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useLocale } from '../contexts/LocaleContext';
-import { apiClient } from '../services/api';
-import type { ApiEnvelope, BannerItem, CategoryItem, HomepageSectionItem } from '../types/api';
-
-interface HomepagePayload {
-  banners: BannerItem[];
-  sections: HomepageSectionItem[];
-  categories: CategoryItem[];
-}
+import { fetchHomepageData, prefetchRoute } from '../lib/prefetch';
+import { useCachedQuery } from '../lib/queryCache';
 
 export const HomePage: React.FC = () => {
   const { locale, t } = useLocale();
-  const [data, setData] = useState<HomepagePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: queryData, loading } = useCachedQuery('storefront:homepage', fetchHomepageData, {
+    staleTime: 60_000,
+    persist: true,
+  });
+  const data = queryData ?? null;
   const [bannerIdx, setBannerIdx] = useState(0);
   const [authToast, setAuthToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiClient
-      .get<ApiEnvelope<HomepagePayload>>('/storefront/homepage')
-      .then((res) => {
-        if (res.data?.success && res.data.data) {
-          setData(res.data.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
 
   const handleAuthNotice = (reason: 'auth' | 'verify') => {
     setAuthToast(reason === 'auth' ? t.app.loginToInteract : t.app.verifyEmailPrompt);
@@ -206,6 +191,8 @@ export const HomePage: React.FC = () => {
                         <img
                           src={bApp.iconUrl || '/logo-icon.png'}
                           alt=""
+                          decoding="async"
+                          fetchPriority="high"
                           className="h-14 w-14 rounded-2xl bg-white object-cover shadow-lg ring-2 ring-white/25 transition duration-300 group-hover:scale-105"
                         />
                         <span className="absolute -bottom-1 -end-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#FACC15] text-[10px] font-black text-[#182860] shadow-xs">
@@ -302,6 +289,8 @@ export const HomePage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   to="/categories"
+                  onMouseEnter={() => prefetchRoute('/categories')}
+                  onFocus={() => prefetchRoute('/categories')}
                   className="inline-flex items-center gap-2 rounded-full bg-[#FACC15] px-5 py-2.5 text-xs font-extrabold text-[#182860] shadow-lg shadow-amber-500/20 transition hover:bg-yellow-300 active:scale-[0.98]"
                 >
                   <span>{t.nav.categories}</span>
@@ -309,6 +298,8 @@ export const HomePage: React.FC = () => {
                 </Link>
                 <Link
                   to="/developer"
+                  onMouseEnter={() => prefetchRoute('/developer')}
+                  onFocus={() => prefetchRoute('/developer')}
                   className="inline-flex items-center gap-2 rounded-full border border-[#FACC15]/50 bg-white/10 px-5 py-2.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-[#FACC15]/20"
                 >
                   <span>{locale === 'ar' ? 'انشر تطبيق PWA' : 'Publish a PWA'}</span>
@@ -435,6 +426,8 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={cat.id}
                     to={`/search?category=${encodeURIComponent(cat.slug)}`}
+                    onMouseEnter={() => prefetchRoute(`/search?category=${encodeURIComponent(cat.slug)}`)}
+                    onFocus={() => prefetchRoute(`/search?category=${encodeURIComponent(cat.slug)}`)}
                     className="group relative flex flex-col items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-center shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#FACC15]/80 hover:shadow-lg active:scale-[0.98] dark:border-slate-800 dark:bg-[#11192E]/95"
                   >
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
@@ -496,6 +489,8 @@ export const HomePage: React.FC = () => {
                     <Link
                       key={app.id}
                       to={`/apps/${app.slug}`}
+                      onMouseEnter={() => prefetchRoute(`/apps/${app.slug}`)}
+                      onFocus={() => prefetchRoute(`/apps/${app.slug}`)}
                       className="group flex w-full min-w-0 items-center gap-3.5 rounded-2xl border border-slate-200/85 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:shadow-md active:scale-[0.99] dark:border-slate-800 dark:bg-[#11192E]/95"
                     >
                       <span
@@ -506,6 +501,8 @@ export const HomePage: React.FC = () => {
                       <img
                         src={app.iconUrl || '/logo-icon.png'}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-xs ring-1 ring-slate-200/70 transition group-hover:scale-105 dark:ring-slate-700"
                       />
                       <div className="min-w-0 flex-1">

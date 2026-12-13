@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   ApplicationStatus,
@@ -14,6 +15,7 @@ import {
   ReportStatus,
   SubmissionStatus,
 } from '@prisma/client';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -66,6 +68,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly cache?: MemoryCacheService,
   ) {}
 
   private async logActivity(
@@ -108,131 +111,150 @@ export class AdminService {
   // =========================================================================
 
   async getDashboard() {
-    const fourteenDaysAgo = new Date(Date.now() - 13 * 24 * 60 * 60 * 1000);
-    fourteenDaysAgo.setUTCHours(0, 0, 0, 0);
+    const load = async () => {
+      const fourteenDaysAgo = new Date(Date.now() - 13 * 24 * 60 * 60 * 1000);
+      fourteenDaysAgo.setUTCHours(0, 0, 0, 0);
 
-    const [totalUsers, totalDevelopers, pendingDeveloperRequests, publishedApps] = await Promise.all([
-      this.prisma.user.count({ where: { deletedAt: null } }),
-      this.prisma.developerProfile.count(),
-      this.prisma.developerRequest.count({ where: { status: DeveloperRequestStatus.PENDING } }),
-      this.prisma.application.count({
-        where: { deletedAt: null, status: ApplicationStatus.APPROVED, isPublished: true },
-      }),
-    ]);
-
-    const [pendingApps, pendingUpdates, totalReviews, pendingReports, totalPageViews] = await Promise.all([
-      this.prisma.application.count({
-        where: {
-          deletedAt: null,
-          status: { in: [ApplicationStatus.PENDING_REVIEW, ApplicationStatus.CHANGES_REQUESTED] },
-        },
-      }),
-      this.prisma.updateSubmission.count({ where: { status: SubmissionStatus.PENDING } }),
-      this.prisma.review.count({ where: { deletedAt: null, isHidden: false } }),
-      this.prisma.report.count({ where: { status: ReportStatus.PENDING } }),
-      this.prisma.pageView.count(),
-    ]);
-
-    const [appAggregates, recentViews, recentInstalls] = await Promise.all([
-      this.prisma.application.aggregate({
-        where: { deletedAt: null, isPublished: true },
-        _sum: { installClicksCount: true, confirmedInstallsCount: true },
-        _avg: { ratingAverage: true },
-      }),
-      this.prisma.pageView.findMany({
-        where: { createdAt: { gte: fourteenDaysAgo } },
-        select: { createdAt: true },
-      }),
-      this.prisma.installationEvent.findMany({
-        where: { createdAt: { gte: fourteenDaysAgo } },
-        select: { createdAt: true, eventType: true },
-      }),
-    ]);
-
-    const [recentAuditLogs, topCategories] = await Promise.all([
-      this.prisma.adminActivityLog.findMany({
-        take: 8,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          actor: {
-            select: {
-              id: true,
-              username: true,
-              email: true,
-              profile: { select: { firstName: true, lastName: true } },
+      const [
+        [
+          totalUsers,
+          totalDevelopers,
+          pendingDeveloperRequests,
+          publishedApps,
+          pendingApps,
+          pendingUpdates,
+          totalReviews,
+        ],
+        [
+          pendingReports,
+          totalPageViews,
+          appAggregates,
+          recentViews,
+          recentInstalls,
+          recentAuditLogs,
+          topCategories,
+        ],
+      ] = await Promise.all([
+        Promise.all([
+          this.prisma.user.count({ where: { deletedAt: null } }),
+          this.prisma.developerProfile.count(),
+          this.prisma.developerRequest.count({ where: { status: DeveloperRequestStatus.PENDING } }),
+          this.prisma.application.count({
+            where: { deletedAt: null, status: ApplicationStatus.APPROVED, isPublished: true },
+          }),
+          this.prisma.application.count({
+            where: {
+              deletedAt: null,
+              status: { in: [ApplicationStatus.PENDING_REVIEW, ApplicationStatus.CHANGES_REQUESTED] },
             },
-          },
-        },
-      }),
-      this.prisma.category.findMany({
-        where: { parentId: null, isActive: true },
-        orderBy: { sortOrder: 'asc' },
-        select: {
-          id: true,
-          slug: true,
-          nameAr: true,
-          nameEn: true,
-          _count: {
-            select: {
-              applicationCategories: {
-                where: { application: { deletedAt: null, isPublished: true } },
+          }),
+          this.prisma.updateSubmission.count({ where: { status: SubmissionStatus.PENDING } }),
+          this.prisma.review.count({ where: { deletedAt: null, isHidden: false } }),
+        ]),
+        Promise.all([
+          this.prisma.report.count({ where: { status: ReportStatus.PENDING } }),
+          this.prisma.pageView.count(),
+          this.prisma.application.aggregate({
+            where: { deletedAt: null, isPublished: true },
+            _sum: { installClicksCount: true, confirmedInstallsCount: true },
+            _avg: { ratingAverage: true },
+          }),
+          this.prisma.pageView.findMany({
+            where: { createdAt: { gte: fourteenDaysAgo } },
+            select: { createdAt: true },
+          }),
+          this.prisma.installationEvent.findMany({
+            where: { createdAt: { gte: fourteenDaysAgo } },
+            select: { createdAt: true, eventType: true },
+          }),
+          this.prisma.adminActivityLog.findMany({
+            take: 8,
+            orderBy: { createdAt: 'desc' },
+            include: {
+              actor: {
+                select: {
+                  id: true,
+                  username: true,
+                  email: true,
+                  profile: { select: { firstName: true, lastName: true } },
+                },
               },
             },
-          },
-        },
-      }),
-    ]);
+          }),
+          this.prisma.category.findMany({
+            where: { parentId: null, isActive: true },
+            orderBy: { sortOrder: 'asc' },
+            select: {
+              id: true,
+              slug: true,
+              nameAr: true,
+              nameEn: true,
+              _count: {
+                select: {
+                  applicationCategories: {
+                    where: { application: { deletedAt: null, isPublished: true } },
+                  },
+                },
+              },
+            },
+          }),
+        ]),
+      ]);
 
-    const dailyMap = new Map<string, { date: string; views: number; installClicks: number; confirmedInstalls: number }>();
-    for (let i = 0; i < 14; i += 1) {
-      const d = new Date(fourteenDaysAgo.getTime() + i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().slice(0, 10);
-      dailyMap.set(key, { date: key, views: 0, installClicks: 0, confirmedInstalls: 0 });
-    }
+      const dailyMap = new Map<string, { date: string; views: number; installClicks: number; confirmedInstalls: number }>();
+      for (let i = 0; i < 14; i += 1) {
+        const d = new Date(fourteenDaysAgo.getTime() + i * 24 * 60 * 60 * 1000);
+        const key = d.toISOString().slice(0, 10);
+        dailyMap.set(key, { date: key, views: 0, installClicks: 0, confirmedInstalls: 0 });
+      }
 
-    for (const v of recentViews) {
-      const key = v.createdAt.toISOString().slice(0, 10);
-      const bucket = dailyMap.get(key);
-      if (bucket) bucket.views += 1;
-    }
+      for (const v of recentViews) {
+        const key = v.createdAt.toISOString().slice(0, 10);
+        const bucket = dailyMap.get(key);
+        if (bucket) bucket.views += 1;
+      }
 
-    for (const ev of recentInstalls) {
-      const key = ev.createdAt.toISOString().slice(0, 10);
-      const bucket = dailyMap.get(key);
-      if (bucket) {
-        if (ev.eventType === 'INSTALLED_CONFIRMED') {
-          bucket.confirmedInstalls += 1;
-        } else {
-          bucket.installClicks += 1;
+      for (const ev of recentInstalls) {
+        const key = ev.createdAt.toISOString().slice(0, 10);
+        const bucket = dailyMap.get(key);
+        if (bucket) {
+          if (ev.eventType === 'INSTALLED_CONFIRMED') {
+            bucket.confirmedInstalls += 1;
+          } else {
+            bucket.installClicks += 1;
+          }
         }
       }
-    }
 
-    return {
-      kpis: {
-        totalUsers,
-        totalDevelopers,
-        pendingDeveloperRequests,
-        publishedApps,
-        pendingApps,
-        pendingUpdates,
-        totalReviews,
-        averageRating: Number(Number(appAggregates._avg.ratingAverage || 0).toFixed(2)),
-        totalPageViews,
-        totalInstallClicks: appAggregates._sum.installClicksCount ?? 0,
-        totalConfirmedInstalls: appAggregates._sum.confirmedInstallsCount ?? 0,
-        pendingReports,
-      },
-      chartSeries: Array.from(dailyMap.values()),
-      categoryBreakdown: topCategories.map((c) => ({
-        id: c.id,
-        slug: c.slug,
-        nameAr: c.nameAr,
-        nameEn: c.nameEn,
-        appsCount: c._count.applicationCategories,
-      })),
-      recentActivity: recentAuditLogs,
+      return {
+        kpis: {
+          totalUsers,
+          totalDevelopers,
+          pendingDeveloperRequests,
+          publishedApps,
+          pendingApps,
+          pendingUpdates,
+          totalReviews,
+          averageRating: Number(Number(appAggregates._avg.ratingAverage || 0).toFixed(2)),
+          totalPageViews,
+          totalInstallClicks: appAggregates._sum.installClicksCount ?? 0,
+          totalConfirmedInstalls: appAggregates._sum.confirmedInstallsCount ?? 0,
+          pendingReports,
+        },
+        chartSeries: Array.from(dailyMap.values()),
+        categoryBreakdown: topCategories.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          nameAr: c.nameAr,
+          nameEn: c.nameEn,
+          appsCount: c._count.applicationCategories,
+        })),
+        recentActivity: recentAuditLogs,
+      };
     };
+
+    if (!this.cache) return load();
+    return this.cache.getOrLoad('admin:dashboard', load, { ttlMs: 15_000, staleTtlMs: 60_000 });
   }
 
   // =========================================================================
@@ -411,6 +433,7 @@ export class AdminService {
       return app;
     });
 
+    this.cache?.invalidateStorefront();
     return created;
   }
 
@@ -484,6 +507,9 @@ export class AdminService {
 
       await this.logActivity(actorId, 'admin.app.updated', 'application', appId, { nameEn: updated.nameEn }, tx);
       return updated;
+    }).then((updated) => {
+      this.cache?.invalidateStorefront();
+      return updated;
     });
   }
 
@@ -511,6 +537,7 @@ export class AdminService {
       return res;
     });
 
+    this.cache?.invalidateStorefront();
     return { id: updated.id, isPublished: updated.isPublished, status: updated.status };
   }
 
@@ -534,6 +561,7 @@ export class AdminService {
       return res;
     });
 
+    this.cache?.invalidateStorefront();
     return { id: updated.id, isFeatured: updated.isFeatured };
   }
 
@@ -549,6 +577,7 @@ export class AdminService {
       await this.logActivity(actorId, 'admin.app.deleted', 'application', appId, { slug: app.slug }, tx);
     });
 
+    this.cache?.invalidateStorefront();
     return { deleted: true, id: appId };
   }
 
@@ -673,6 +702,8 @@ export class AdminService {
       actionUrl: '/developer',
     });
 
+    this.cache?.invalidate(`auth:user:${request.userId}`);
+    this.cache?.invalidate('admin:dashboard');
     return result;
   }
 
@@ -831,6 +862,9 @@ export class AdminService {
       });
       await this.logActivity(actorId, 'admin.category.created', 'category', created.id, { slug }, tx);
       return created;
+    }).then((res) => {
+      this.cache?.invalidateStorefront();
+      return res;
     });
   }
 
@@ -870,6 +904,9 @@ export class AdminService {
       });
       await this.logActivity(actorId, 'admin.category.updated', 'category', id, { slug: updated.slug }, tx);
       return updated;
+    }).then((res) => {
+      this.cache?.invalidateStorefront();
+      return res;
     });
   }
 
@@ -888,6 +925,7 @@ export class AdminService {
       await this.logActivity(actorId, 'admin.category.deleted', 'category', id, { slug: cat.slug }, tx);
     });
 
+    this.cache?.invalidateStorefront();
     return { deleted: true, id };
   }
 
@@ -908,6 +946,7 @@ export class AdminService {
         tx,
       );
     });
+    this.cache?.invalidateStorefront();
     return { reordered: dto.items.length };
   }
 
@@ -979,6 +1018,7 @@ export class AdminService {
       return res;
     });
 
+    this.cache?.invalidateStorefront();
     return { id: updated.id, isHidden: updated.isHidden };
   }
 
@@ -995,6 +1035,7 @@ export class AdminService {
       await this.logActivity(actorId, 'admin.review.deleted', 'review', reviewId, undefined, tx);
     });
 
+    this.cache?.invalidateStorefront();
     return { deleted: true, id: reviewId };
   }
 
@@ -1058,6 +1099,9 @@ export class AdminService {
         tx,
       );
 
+      return updated;
+    }).then((updated) => {
+      this.cache?.invalidateStorefront();
       return updated;
     });
   }
@@ -1204,6 +1248,9 @@ export class AdminService {
       });
       await this.logActivity(actorId, 'admin.banner.created', 'banner', created.id, { titleAr: created.titleAr }, tx);
       return created;
+    }).then((res) => {
+      this.cache?.invalidateStorefront();
+      return res;
     });
   }
 
@@ -1232,6 +1279,9 @@ export class AdminService {
       });
       await this.logActivity(actorId, 'admin.banner.updated', 'banner', id, undefined, tx);
       return updated;
+    }).then((res) => {
+      this.cache?.invalidateStorefront();
+      return res;
     });
   }
 
@@ -1243,6 +1293,7 @@ export class AdminService {
       await tx.banner.delete({ where: { id } });
       await this.logActivity(actorId, 'admin.banner.deleted', 'banner', id, undefined, tx);
     });
+    this.cache?.invalidateStorefront();
     return { deleted: true, id };
   }
 
@@ -1280,6 +1331,9 @@ export class AdminService {
       });
       await this.logActivity(actorId, 'admin.homepage_section.updated', 'homepage_section', id, { key: section.key }, tx);
       return updated;
+    }).then((res) => {
+      this.cache?.invalidateStorefront();
+      return res;
     });
   }
 
@@ -1318,6 +1372,7 @@ export class AdminService {
       );
     });
 
+    this.cache?.invalidateStorefront();
     return this.prisma.homepageSection.findUnique({
       where: { id },
       include: {
@@ -1533,6 +1588,7 @@ export class AdminService {
       );
     });
 
+    this.cache?.invalidateStorefront();
     return this.getSettings();
   }
 }

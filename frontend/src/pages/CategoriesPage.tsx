@@ -1,27 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useLocale } from '../contexts/LocaleContext';
-import { apiClient } from '../services/api';
-import type { ApiEnvelope, CategoryItem } from '../types/api';
+import { fetchCategoriesTree, prefetchRoute } from '../lib/prefetch';
+import { useCachedQuery } from '../lib/queryCache';
 
 export const CategoriesPage: React.FC = () => {
   const { locale, t } = useLocale();
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiClient
-      .get<ApiEnvelope<CategoryItem[]>>('/categories')
-      .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.data)) {
-          setCategories(res.data.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const { data: categories = [], loading } = useCachedQuery('categories:tree', fetchCategoriesTree, {
+    staleTime: 120_000,
+    persist: true,
+  });
 
   return (
     <div className="space-y-6">
@@ -72,6 +62,8 @@ export const CategoriesPage: React.FC = () => {
                       <Link
                         key={sub.id}
                         to={`/search?category=${encodeURIComponent(sub.slug)}`}
+                        onMouseEnter={() => prefetchRoute(`/search?category=${encodeURIComponent(sub.slug)}`)}
+                        onFocus={() => prefetchRoute(`/search?category=${encodeURIComponent(sub.slug)}`)}
                         className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
                         {locale === 'ar' ? sub.nameAr : sub.nameEn}
@@ -84,6 +76,8 @@ export const CategoriesPage: React.FC = () => {
               <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <Link
                   to={`/search?category=${encodeURIComponent(cat.slug)}`}
+                  onMouseEnter={() => prefetchRoute(`/search?category=${encodeURIComponent(cat.slug)}`)}
+                  onFocus={() => prefetchRoute(`/search?category=${encodeURIComponent(cat.slug)}`)}
                   className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline dark:text-[#38BDF8]"
                 >
                   <span>{locale === 'ar' ? 'تصفح التطبيقات' : 'Explore apps'}</span>

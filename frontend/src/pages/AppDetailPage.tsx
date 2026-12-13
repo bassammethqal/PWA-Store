@@ -19,8 +19,10 @@ import { Icon3D } from '../components/icons3d/Icon3D';
 import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { useLocale } from '../contexts/LocaleContext';
+import { fetchAppDetail, fetchAppReviews } from '../lib/prefetch';
+import { invalidateQuery, useCachedQuery } from '../lib/queryCache';
 import { apiClient } from '../services/api';
-import type { ApiEnvelope, AppDetailItem, ReviewItem } from '../types/api';
+import type { AppDetailItem } from '../types/api';
 
 function detectPlatform(): 'IOS' | 'ANDROID' | 'DESKTOP' {
   const ua = navigator.userAgent.toLowerCase();
@@ -35,9 +37,31 @@ export const AppDetailPage: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
 
-  const [app, setApp] = useState<AppDetailItem | null>(null);
-  const [reviews, setReviews] = useState<ReviewItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const detailKey = slug ? `app:detail:${slug}` : 'app:detail:none';
+  const reviewsKey = slug ? `app:reviews:${slug}` : 'app:reviews:none';
+
+  const {
+    data: cachedApp,
+    loading,
+    refetch: refetchDetail,
+    mutate: mutateApp,
+  } = useCachedQuery(detailKey, () => fetchAppDetail(slug!), {
+    enabled: Boolean(slug),
+    staleTime: 30_000,
+    keepPreviousData: false,
+  });
+
+  const { data: reviews = [], refetch: refetchReviews } = useCachedQuery(
+    reviewsKey,
+    () => fetchAppReviews(slug!),
+    {
+      enabled: Boolean(slug),
+      staleTime: 20_000,
+      keepPreviousData: false,
+    },
+  );
+
+  const app = cachedApp ?? null;
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -47,35 +71,16 @@ export const AppDetailPage: React.FC = () => {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
 
-  const fetchDetailAndReviews = async () => {
-    if (!slug) return;
-    setLoading(true);
-    try {
-      const [appRes, revRes] = await Promise.all([
-        apiClient.get<ApiEnvelope<AppDetailItem>>(`/apps/${slug}`),
-        apiClient.get<ApiEnvelope<{ items: ReviewItem[] }>>(`/apps/${slug}/reviews`),
-      ]);
-      if (appRes.data?.success && appRes.data.data) {
-        setApp(appRes.data.data);
-        void apiClient.post('/analytics/page-view', {
-          applicationId: appRes.data.data.id,
-          path: `/apps/${slug}`,
-          locale,
-        });
-      }
-      if (revRes.data?.success && revRes.data.data) {
-        setReviews(revRes.data.data.items);
-      }
-    } catch {
-      setApp(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    void fetchDetailAndReviews();
-  }, [slug]);
+    if (!app?.id || !slug) return;
+    void apiClient
+      .post('/analytics/page-view', {
+        applicationId: app.id,
+        path: `/apps/${slug}`,
+        locale,
+      })
+      .catch(() => {});
+  }, [app?.id, slug, locale]);
 
   if (loading) {
     return <div className="h-96 animate-pulse rounded-3xl bg-slate-200 dark:bg-slate-800" />;
@@ -107,7 +112,9 @@ export const AppDetailPage: React.FC = () => {
       eventType: 'INSTALL_CLICKED',
       platform,
     });
-    setApp((prev) => (prev ? { ...prev, installClicksCount: prev.installClicksCount + 1 } : prev));
+    mutateApp((prev: AppDetailItem | null | undefined) =>
+      prev ? { ...prev, installClicksCount: prev.installClicksCount + 1 } : null,
+    );
     setShowInstallModal(true);
   };
 
@@ -149,7 +156,10 @@ export const AppDetailPage: React.FC = () => {
       }
       setEditingReviewId(null);
       setComment('');
-      await fetchDetailAndReviews();
+      invalidateQuery(detailKey, true);
+      invalidateQuery(reviewsKey, true);
+      invalidateQuery('storefront:homepage', true);
+      await Promise.all([refetchDetail(), refetchReviews()]);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setFeedback(msg || 'Error submitting review');
@@ -160,7 +170,10 @@ export const AppDetailPage: React.FC = () => {
 
   const handleDeleteReview = async (id: string) => {
     await apiClient.delete(`/reviews/${id}`).catch(() => {});
-    await fetchDetailAndReviews();
+    invalidateQuery(detailKey, true);
+    invalidateQuery(reviewsKey, true);
+    invalidateQuery('storefront:homepage', true);
+    await Promise.all([refetchDetail(), refetchReviews()]);
   };
 
   const handleReportReview = async (id: string) => {
@@ -181,6 +194,8 @@ export const AppDetailPage: React.FC = () => {
           <img
             src={app.iconUrl || '/logo-icon.png'}
             alt={name}
+            decoding="async"
+            fetchPriority="high"
             className="h-24 w-24 shrink-0 rounded-3xl object-cover shadow-md ring-1 ring-slate-200 dark:ring-slate-700"
           />
 
@@ -292,6 +307,8 @@ export const AppDetailPage: React.FC = () => {
                 key={img.id}
                 src={img.imageUrl}
                 alt={img.caption || name}
+                loading="lazy"
+                decoding="async"
                 className="h-64 w-auto rounded-2xl border border-slate-200 object-cover dark:border-slate-700"
               />
             ))}

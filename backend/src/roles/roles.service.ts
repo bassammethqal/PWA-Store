@@ -1,9 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class RolesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: MemoryCacheService,
+  ) {}
 
   async listRoles() {
     return this.prisma.role.findMany({
@@ -102,6 +106,7 @@ export class RolesService {
       }),
     ]);
 
+    this.cache?.invalidatePrefix('auth:user:');
     return this.prisma.role.findUnique({
       where: { id: roleId },
       include: { rolePermissions: { include: { permission: true } } },
@@ -135,6 +140,7 @@ export class RolesService {
       }),
     ]);
 
+    this.cache?.invalidate(`auth:user:${targetUserId}`);
     return { userId: targetUserId, roles: roleKeys };
   }
 }

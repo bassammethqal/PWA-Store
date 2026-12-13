@@ -4,6 +4,8 @@ import { Bell, CheckCheck, Moon, Search, Star, Sun, User as UserIcon, X } from '
 import { useAuth } from '../contexts/AuthContext';
 import { useLocale } from '../contexts/LocaleContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { prefetchRoute } from '../lib/prefetch';
+import { fetchWithCache } from '../lib/queryCache';
 import { apiClient } from '../services/api';
 import { Icon3D } from './icons3d/Icon3D';
 import type { ApiEnvelope, AppCardItem, CategoryItem, NotificationItem } from '../types/api';
@@ -30,22 +32,28 @@ export const StoreHeader: React.FC = () => {
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !user?.id) {
       setNotifications([]);
       setUnreadCount(0);
       return;
     }
 
-    apiClient
-      .get<ApiEnvelope<{ items: NotificationItem[]; unreadCount: number }>>('/notifications')
-      .then((res) => {
-        if (res.data?.success && res.data.data) {
-          setNotifications(res.data.data.items);
-          setUnreadCount(res.data.data.unreadCount);
-        }
+    fetchWithCache<{ items: NotificationItem[]; unreadCount: number }>(
+      `notifications:${user.id}`,
+      async () => {
+        const res = await apiClient.get<ApiEnvelope<{ items: NotificationItem[]; unreadCount: number }>>(
+          '/notifications',
+        );
+        return res.data?.success && res.data.data ? res.data.data : { items: [], unreadCount: 0 };
+      },
+      { staleTime: 25_000 },
+    )
+      .then((payload) => {
+        setNotifications(payload.items);
+        setUnreadCount(payload.unreadCount);
       })
       .catch(() => {});
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -55,15 +63,18 @@ export const StoreHeader: React.FC = () => {
     }
 
     const timer = window.setTimeout(() => {
-      apiClient
-        .get<ApiEnvelope<{ apps: AppCardItem[]; categories: CategoryItem[] }>>('/apps/suggest', {
-          params: { q: trimmed },
-        })
-        .then((res) => {
-          if (res.data?.success && res.data.data) {
-            setSuggestions(res.data.data);
-          }
-        })
+      fetchWithCache<{ apps: AppCardItem[]; categories: CategoryItem[] }>(
+        `apps:suggest:${trimmed.toLowerCase()}`,
+        async () => {
+          const res = await apiClient.get<ApiEnvelope<{ apps: AppCardItem[]; categories: CategoryItem[] }>>(
+            '/apps/suggest',
+            { params: { q: trimmed } },
+          );
+          return res.data?.success && res.data.data ? res.data.data : { apps: [], categories: [] };
+        },
+        { staleTime: 30_000 },
+      )
+        .then((payload) => setSuggestions(payload))
         .catch(() => {});
     }, 220);
 
@@ -147,6 +158,8 @@ export const StoreHeader: React.FC = () => {
                 <img
                   src={app.iconUrl || '/logo-icon.png'}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-slate-200/70 dark:ring-slate-700"
                 />
                 <div className="min-w-0 flex-1">
@@ -371,6 +384,8 @@ export const StoreHeader: React.FC = () => {
           {isAuthenticated && user ? (
             <Link
               to="/profile"
+              onMouseEnter={() => prefetchRoute('/profile')}
+              onFocus={() => prefetchRoute('/profile')}
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#FACC15]/70 bg-[#182860] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] sm:h-10 sm:px-3.5 dark:bg-[#2563EB]"
             >
               <UserIcon className="h-3.5 w-3.5 text-[#FACC15]" />
@@ -381,6 +396,8 @@ export const StoreHeader: React.FC = () => {
           ) : (
             <Link
               to="/login"
+              onMouseEnter={() => prefetchRoute('/login')}
+              onFocus={() => prefetchRoute('/login')}
               className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FACC15] px-3.5 text-xs font-extrabold text-[#182860] shadow-sm shadow-amber-400/20 transition hover:bg-yellow-300 sm:h-10 sm:px-4"
             >
               <span>{t.nav.login}</span>

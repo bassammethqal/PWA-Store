@@ -4,8 +4,8 @@ import { Search, SlidersHorizontal } from 'lucide-react';
 import { AppCard } from '../components/AppCard';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useLocale } from '../contexts/LocaleContext';
-import { apiClient } from '../services/api';
-import type { ApiEnvelope, AppCardItem, CategoryItem } from '../types/api';
+import { buildSearchCacheKey, fetchCategoriesTree, fetchSearchApps } from '../lib/prefetch';
+import { useCachedQuery } from '../lib/queryCache';
 
 export const SearchPage: React.FC = () => {
   const { locale, t } = useLocale();
@@ -17,47 +17,25 @@ export const SearchPage: React.FC = () => {
   const minRating = searchParams.get('minRating') || '';
 
   const [input, setInput] = useState(q);
-  const [apps, setApps] = useState<AppCardItem[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setInput(q);
   }, [q]);
 
-  useEffect(() => {
-    apiClient
-      .get<ApiEnvelope<CategoryItem[]>>('/categories')
-      .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.data)) {
-          setCategories(res.data.data);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const { data: categories = [] } = useCachedQuery('categories:tree', fetchCategoriesTree, {
+    staleTime: 120_000,
+    persist: true,
+  });
 
-  useEffect(() => {
-    setLoading(true);
-    apiClient
-      .get<ApiEnvelope<{ items: AppCardItem[]; meta: { total: number } }>>('/apps', {
-        params: {
-          search: q || undefined,
-          category: category || undefined,
-          sort,
-          minRating: minRating || undefined,
-          perPage: 24,
-        },
-      })
-      .then((res) => {
-        if (res.data?.success && res.data.data) {
-          setApps(res.data.data.items);
-          setTotal(res.data.data.meta.total);
-        }
-      })
-      .catch(() => setApps([]))
-      .finally(() => setLoading(false));
-  }, [q, category, sort, minRating]);
+  const searchKey = buildSearchCacheKey({ q, category, sort, minRating });
+  const { data: searchResult, loading, isFetching } = useCachedQuery(
+    searchKey,
+    () => fetchSearchApps({ q, category, sort, minRating }),
+    { staleTime: 30_000, keepPreviousData: true },
+  );
+
+  const apps = searchResult?.items ?? [];
+  const total = searchResult?.total ?? 0;
 
   const updateFilter = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -145,8 +123,13 @@ export const SearchPage: React.FC = () => {
             <option value="recently_updated">{t.search.sortUpdated}</option>
           </select>
 
-          <span className="ms-auto text-xs font-bold text-slate-500">
-            {total} {t.search.resultsCount}
+          <span className="ms-auto flex items-center gap-2 text-xs font-bold text-slate-500">
+            {isFetching && !loading && (
+              <span className="h-2 w-2 animate-ping rounded-full bg-[#FACC15]" aria-hidden="true" />
+            )}
+            <span>
+              {total} {t.search.resultsCount}
+            </span>
           </span>
         </div>
       </div>

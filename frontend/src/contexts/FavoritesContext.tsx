@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { fetchWithCache, getCachedRecord, invalidateQuery, setQueryCache } from '../lib/queryCache';
 import { apiClient } from '../services/api';
 import { useAuth } from './AuthContext';
 import type { ApiEnvelope, AppCardItem } from '../types/api';
@@ -20,26 +21,44 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [favorites, setFavorites] = useState<AppCardItem[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const refreshFavorites = useCallback(async () => {
-    if (!isAuthenticated) {
+  const favCacheKey = user?.id ? `favorites:user:${user.id}` : '';
+
+  const refreshFavorites = useCallback(async (force = false) => {
+    if (!isAuthenticated || !favCacheKey) {
       setFavoriteIds([]);
       setFavorites([]);
       return;
     }
 
-    setLoading(true);
-    try {
-      const res = await apiClient.get<ApiEnvelope<AppCardItem[]>>('/favorites');
-      if (res.data?.success && Array.isArray(res.data.data)) {
-        setFavorites(res.data.data);
-        setFavoriteIds(res.data.data.map((a) => a.id));
+    const cached = getCachedRecord<AppCardItem[]>(favCacheKey);
+    if (cached && !force) {
+      setFavorites(cached.data);
+      setFavoriteIds(cached.data.map((a) => a.id));
+      if (Date.now() - cached.updatedAt <= 60_000) {
+        setLoading(false);
+        return;
       }
+    } else if (!cached) {
+      setLoading(true);
+    }
+
+    try {
+      const items = await fetchWithCache<AppCardItem[]>(
+        favCacheKey,
+        async () => {
+          const res = await apiClient.get<ApiEnvelope<AppCardItem[]>>('/favorites');
+          return res.data?.success && Array.isArray(res.data.data) ? res.data.data : [];
+        },
+        { staleTime: 60_000, force },
+      );
+      setFavorites(items);
+      setFavoriteIds(items.map((a) => a.id));
     } catch {
       // ignore if offline
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [favCacheKey, isAuthenticated]);
 
   useEffect(() => {
     void refreshFavorites();
@@ -59,20 +78,25 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const currentlyFav = isFavorite(app.id);
     setFavoriteIds((prev) => (currentlyFav ? prev.filter((id) => id !== app.id) : [...prev, app.id]));
-    setFavorites((prev) => (currentlyFav ? prev.filter((item) => item.id !== app.id) : [app, ...prev]));
+    setFavorites((prev) => {
+      const next = currentlyFav ? prev.filter((item) => item.id !== app.id) : [app, ...prev];
+      if (favCacheKey) setQueryCache(favCacheKey, next, { staleTime: 60_000 });
+      return next;
+    });
 
     try {
       await apiClient.post(`/favorites/${app.id}`);
+      if (favCacheKey) invalidateQuery(favCacheKey, true);
       return { ok: true };
     } catch {
-      await refreshFavorites();
+      await refreshFavorites(true);
       return { ok: false, reason: 'error' };
     }
   };
 
   return (
     <FavoritesContext.Provider
-      value={{ favoriteIds, favorites, loading, isFavorite, toggleFavorite, refreshFavorites }}
+      value={{ favoriteIds, favorites, loading, isFavorite, toggleFavorite, refreshFavorites: () => refreshFavorites(true) }}
     >
       {children}
     </FavoritesContext.Provider>

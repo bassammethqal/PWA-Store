@@ -335,6 +335,7 @@ model Category {
 
   @@index([parentId])
   @@index([isActive, sortOrder])
+  @@index([isActive, parentId, sortOrder])
   @@map("categories")
 }
 
@@ -389,6 +390,9 @@ model Application {
 
   @@index([developerId, status])
   @@index([status, isPublished, isFeatured])
+  @@index([status, isPublished, deletedAt, createdAt])
+  @@index([status, isPublished, deletedAt, installClicksCount])
+  @@index([status, isPublished, deletedAt, ratingAverage])
   @@index([installClicksCount])
   @@index([ratingAverage])
   @@index([lastUpdatedAt])
@@ -517,6 +521,7 @@ model Review {
 
   @@unique([applicationId, userId])
   @@index([applicationId, isHidden, deletedAt])
+  @@index([applicationId, isHidden, deletedAt, createdAt])
   @@map("reviews")
 }
 
@@ -530,6 +535,7 @@ model Favorite {
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, applicationId])
+  @@index([userId, createdAt])
   @@index([applicationId])
   @@map("favorites")
 }

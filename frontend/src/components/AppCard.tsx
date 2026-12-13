@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Download, Heart, Star, WifiOff } from 'lucide-react';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { useLocale } from '../contexts/LocaleContext';
+import { prefetchRoute } from '../lib/prefetch';
 import type { AppCardItem } from '../types/api';
 
 interface AppCardProps {
@@ -35,10 +36,15 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
     }
   };
 
+  const handlePrefetch = () => prefetchRoute(`/apps/${app.slug}`);
+
   if (compact) {
     return (
       <Link
         to={`/apps/${app.slug}`}
+        onMouseEnter={handlePrefetch}
+        onFocus={handlePrefetch}
+        onTouchStart={handlePrefetch}
         className="group relative flex w-40 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#FACC15]/80 hover:shadow-lg active:scale-[0.98] dark:border-slate-800 dark:bg-[#11192E]/95"
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
@@ -47,6 +53,7 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
             src={app.iconUrl || '/logo-icon.png'}
             alt={title}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />
           {app.isFeatured && (
@@ -71,6 +78,8 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
   return (
     <article
       onClick={() => navigate(`/apps/${app.slug}`)}
+      onMouseEnter={handlePrefetch}
+      onTouchStart={handlePrefetch}
       className="group relative flex w-full min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white/95 p-4 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#FACC15]/80 hover:shadow-lg dark:border-slate-800 dark:bg-[#11192E]/95"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
@@ -81,6 +90,7 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
               src={app.iconUrl || '/logo-icon.png'}
               alt={title}
               loading="lazy"
+              decoding="async"
               className="h-12 w-12 shrink-0 rounded-2xl bg-slate-100 object-cover shadow-sm ring-1 ring-slate-200/60 sm:h-14 sm:w-14 dark:bg-slate-800 dark:ring-slate-700"
             />
             <div className="min-w-0 flex-1">

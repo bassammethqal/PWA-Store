@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { MemoryCacheService } from '../../common/cache/memory-cache.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -13,9 +14,12 @@ export interface AccessTokenPayload {
 
 @Injectable()
 export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt') {
+  private readonly fallbackCache = new MemoryCacheService();
+
   constructor(
     config: ConfigService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: MemoryCacheService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -29,53 +33,60 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Invalid access token');
     }
 
-    const user = await this.prisma.user.findFirst({
-      where: { id: payload.sub, deletedAt: null },
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        emailVerifiedAt: true,
-        isActive: true,
-        userRoles: {
+    const cache = this.cache ?? this.fallbackCache;
+    return cache.getOrLoad(
+      `auth:user:${payload.sub}`,
+      async () => {
+        const user = await this.prisma.user.findFirst({
+          where: { id: payload.sub, deletedAt: null },
           select: {
-            role: {
+            id: true,
+            email: true,
+            username: true,
+            emailVerifiedAt: true,
+            isActive: true,
+            userRoles: {
               select: {
-                key: true,
-                rolePermissions: {
+                role: {
                   select: {
-                    permission: {
-                      select: { key: true },
+                    key: true,
+                    rolePermissions: {
+                      select: {
+                        permission: {
+                          select: { key: true },
+                        },
+                      },
                     },
                   },
                 },
               },
             },
           },
-        },
+        });
+
+        if (!user || !user.isActive) {
+          throw new UnauthorizedException('Account is inactive or not found');
+        }
+
+        const roles = user.userRoles.map((ur) => ur.role.key);
+        const permSet = new Set<string>();
+        for (const ur of user.userRoles) {
+          for (const rp of ur.role.rolePermissions) {
+            permSet.add(rp.permission.key);
+          }
+        }
+
+        return {
+          id: user.id,
+          email: user.email,
+          username: user.username,
+          emailVerifiedAt: user.emailVerifiedAt,
+          isActive: user.isActive,
+          roles,
+          permissions: Array.from(permSet),
+        };
       },
-    });
-
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('Account is inactive or not found');
-    }
-
-    const roles = user.userRoles.map((ur) => ur.role.key);
-    const permSet = new Set<string>();
-    for (const ur of user.userRoles) {
-      for (const rp of ur.role.rolePermissions) {
-        permSet.add(rp.permission.key);
-      }
-    }
-
-    return {
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      emailVerifiedAt: user.emailVerifiedAt,
-      isActive: user.isActive,
-      roles,
-      permissions: Array.from(permSet),
-    };
+      { ttlMs: 15_000, staleTtlMs: 30_000 },
+    );
   }
 }

@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useLocale } from '../../contexts/LocaleContext';
+import { useCachedQuery } from '../../lib/queryCache';
 import { apiClient } from '../../services/api';
 import type { ApiEnvelope } from '../../types/api';
 import type { AnalyticsPayload, ChartPoint, DashboardPayload } from './adminTypes';
@@ -83,24 +84,16 @@ const TrendChart: React.FC<{ data: ChartPoint[]; locale: 'ar' | 'en' }> = ({ dat
 
 export const OverviewSection: React.FC<{ onNavigateTab: (tab: string) => void }> = ({ onNavigateTab }) => {
   const { locale } = useLocale();
-  const [data, setData] = useState<DashboardPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = async () => {
-    setLoading(true);
-    try {
+  const { data: queryData, loading, refetch } = useCachedQuery<DashboardPayload | null>(
+    'admin:dashboard',
+    async () => {
       const res = await apiClient.get<ApiEnvelope<DashboardPayload>>('/admin/dashboard');
-      if (res.data?.success && res.data.data) {
-        setData(res.data.data);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
+      return res.data?.success && res.data.data ? res.data.data : null;
+    },
+    { staleTime: 20_000, keepPreviousData: true },
+  );
+  const data = queryData ?? null;
+  const load = () => refetch();
 
   if (loading && !data) {
     return (

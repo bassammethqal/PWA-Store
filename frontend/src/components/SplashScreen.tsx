@@ -15,12 +15,12 @@ export const SplashScreen: React.FC = () => {
 
     const fadeTimer = window.setTimeout(() => {
       setPhase('fading');
-    }, 650);
+    }, 320);
 
     const doneTimer = window.setTimeout(() => {
       sessionStorage.setItem('pwa_store_splash_seen', '1');
       setPhase('done');
-    }, 1000);
+    }, 550);
 
     return () => {
       window.clearTimeout(fadeTimer);
@@ -40,7 +40,13 @@ export const SplashScreen: React.FC = () => {
       <div className="relative flex flex-col items-center">
         <div className="absolute -inset-8 rounded-full bg-[#38BDF8]/20 blur-2xl dark:bg-[#2563EB]/25" />
         <div className="relative mb-5 flex h-28 w-28 items-center justify-center rounded-3xl bg-white p-4 shadow-xl ring-1 ring-slate-200/70 transition-transform duration-500 dark:bg-[#111C35] dark:ring-slate-700/60">
-          <img src="/logo.png" alt="PWA Store" className="h-full w-full object-contain" />
+          <img
+            src="/logo-thumb.png"
+            alt="PWA Store"
+            decoding="async"
+            fetchPriority="high"
+            className="h-full w-full object-contain"
+          />
         </div>
         <h2 className="relative text-2xl font-extrabold tracking-tight text-[#182860] dark:text-white">
           {t.brand.name}

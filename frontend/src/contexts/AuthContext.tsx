@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { clearAuthScopedQueries } from '../lib/queryCache';
 import { apiClient, clearTokens, getAccessToken, getRefreshToken, setTokens } from '../services/api';
 import type { ApiEnvelope, AuthUser } from '../types/api';
 
@@ -46,6 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshUser]);
 
   const setSession = (accessToken: string, refreshToken: string, nextUser: AuthUser) => {
+    clearAuthScopedQueries();
     setTokens(accessToken, refreshToken);
     setUser(nextUser);
   };
@@ -58,6 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore network failure on logout
     } finally {
       clearTokens();
+      clearAuthScopedQueries();
       setUser(null);
     }
   };

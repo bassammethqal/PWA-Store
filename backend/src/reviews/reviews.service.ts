@@ -4,13 +4,18 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, ReportTargetType } from '@prisma/client';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: MemoryCacheService,
+  ) {}
 
   private async recalculateStats(tx: Prisma.TransactionClient, applicationId: string) {
     const agg = await tx.review.aggregate({
@@ -92,6 +97,9 @@ export class ReviewsService {
 
       await this.recalculateStats(tx, app.id);
       return review;
+    }).then((review) => {
+      this.cache?.invalidateStorefront();
+      return review;
     });
   }
 
@@ -131,6 +139,9 @@ export class ReviewsService {
 
       await this.recalculateStats(tx, review.applicationId);
       return updated;
+    }).then((updated) => {
+      this.cache?.invalidateStorefront();
+      return updated;
     });
   }
 
@@ -155,6 +166,7 @@ export class ReviewsService {
       await this.recalculateStats(tx, review.applicationId);
     });
 
+    this.cache?.invalidateStorefront();
     return { deleted: true };
   }
 

@@ -1,9 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly cache?: MemoryCacheService,
+  ) {}
 
   async listUsers(params: { search?: string; role?: string; page?: number; perPage?: number }) {
     const page = Math.max(1, params.page || 1);
@@ -93,6 +97,7 @@ export class UsersService {
       }),
     ]);
 
+    this.cache?.invalidate(`auth:user:${userId}`);
     return { id: userId, isActive };
   }
 

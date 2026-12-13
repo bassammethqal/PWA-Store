@@ -1,5 +1,6 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ApplicationStatus, NotificationType, SubmissionStatus } from '@prisma/client';
+import { MemoryCacheService } from '../common/cache/memory-cache.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -8,6 +9,7 @@ export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly cache?: MemoryCacheService,
   ) {}
 
   async listPendingSubmissions(status?: ApplicationStatus) {
@@ -106,6 +108,7 @@ export class ModerationService {
       actionUrl: `/apps/${app.slug}`,
     });
 
+    this.cache?.invalidateStorefront();
     return updated;
   }
 
@@ -378,6 +381,7 @@ export class ModerationService {
       });
     }
 
+    this.cache?.invalidateStorefront();
     return result;
   }
 
