@@ -16,11 +16,13 @@ export const StoreHeader: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<{ apps: AppCardItem[]; categories: CategoryItem[] }>({
     apps: [],
     categories: [],
   });
-  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -69,8 +71,14 @@ export const StoreHeader: React.FC = () => {
   }, [query]);
 
   useEffect(() => {
+    if (mobileSearchOpen) {
+      window.setTimeout(() => mobileInputRef.current?.focus(), 40);
+    }
+  }, [mobileSearchOpen]);
+
+  useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setSuggestOpen(false);
       }
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
@@ -84,6 +92,7 @@ export const StoreHeader: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSuggestOpen(false);
+    setMobileSearchOpen(false);
     navigate(`/search?q=${encodeURIComponent(query.trim())}`);
   };
 
@@ -99,24 +108,111 @@ export const StoreHeader: React.FC = () => {
     await apiClient.post('/notifications/read-all').catch(() => {});
   };
 
+  const hasSuggestions = suggestions.apps.length > 0 || suggestions.categories.length > 0;
+
+  const renderSuggestionsDropdown = (mobileMode: boolean) => {
+    if (!suggestOpen || !hasSuggestions) return null;
+
+    return (
+      <div
+        className={
+          mobileMode
+            ? 'fixed inset-x-3 top-[116px] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl md:hidden dark:border-slate-700 dark:bg-[#11192E]'
+            : 'absolute start-0 end-0 top-12 z-40 hidden max-h-[75dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl md:block dark:border-slate-700 dark:bg-[#11192E]'
+        }
+      >
+        {suggestions.apps.length > 0 && (
+          <div className="p-2">
+            <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">{t.search.suggestionsApps}</p>
+            {suggestions.apps.map((app) => (
+              <Link
+                key={app.id}
+                to={`/apps/${app.slug}`}
+                onClick={() => {
+                  setSuggestOpen(false);
+                  setMobileSearchOpen(false);
+                }}
+                className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <img
+                  src={app.iconUrl || '/logo-icon.png'}
+                  alt=""
+                  className="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-slate-200/70 dark:ring-slate-700"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    {locale === 'ar' ? app.nameAr : app.nameEn}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="truncate">{app.publisherName}</span>
+                    {app.primaryCategory && (
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {locale === 'ar' ? app.primaryCategory.nameAr : app.primaryCategory.nameEn}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {suggestions.categories.length > 0 && (
+          <div className="border-t border-slate-100 p-2 dark:border-slate-800">
+            <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">
+              {t.search.suggestionsCategories}
+            </p>
+            <div className="flex flex-wrap gap-1.5 px-2 py-1">
+              {suggestions.categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  to={`/search?category=${encodeURIComponent(cat.slug)}`}
+                  onClick={() => {
+                    setSuggestOpen(false);
+                    setMobileSearchOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-[#38BDF8]"
+                >
+                  <Icon3D name={cat.slug} size={18} />
+                  <span>{locale === 'ar' ? cat.nameAr : cat.nameEn}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleSearchSubmit}
+          className="w-full border-t border-slate-100 bg-slate-50 py-2.5 text-center text-xs font-bold text-[#2563EB] hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-[#38BDF8]"
+        >
+          {t.search.viewAll}
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B1224]/85">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B1224]/85"
+    >
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
         {/* Brand */}
-        <Link to="/" className="flex shrink-0 items-center gap-2.5">
-          <img src="/logo-icon.png" alt="PWA Store" className="h-9 w-9 object-contain" />
-          <div className="hidden sm:block">
-            <span className="block text-base font-extrabold leading-tight text-[#182860] dark:text-white">
+        <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
+          <img src="/logo-icon.png" alt="PWA Store" className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9" />
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-extrabold leading-tight text-[#182860] sm:text-base dark:text-white">
               {t.brand.name}
             </span>
-            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span className="hidden text-[11px] font-medium text-slate-500 sm:block dark:text-slate-400">
               {t.brand.subtitle}
             </span>
           </div>
         </Link>
 
-        {/* Search with Live Suggestions */}
-        <div ref={searchBoxRef} className="relative flex-1 max-w-xl">
+        {/* Desktop Search Bar (>= md) */}
+        <div className="relative hidden max-w-xl flex-1 md:block">
           <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <Search className="pointer-events-none absolute start-3.5 h-4 w-4 text-slate-400" />
             <input
@@ -143,72 +239,37 @@ export const StoreHeader: React.FC = () => {
             )}
           </form>
 
-          {suggestOpen && (suggestions.apps.length > 0 || suggestions.categories.length > 0) && (
-            <div className="absolute start-0 end-0 top-12 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#11192E]">
-              {suggestions.apps.length > 0 && (
-                <div className="p-2">
-                  <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">{t.search.suggestionsApps}</p>
-                  {suggestions.apps.map((app) => (
-                    <Link
-                      key={app.id}
-                      to={`/apps/${app.slug}`}
-                      onClick={() => setSuggestOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <img
-                        src={app.iconUrl || '/logo-icon.png'}
-                        alt=""
-                        className="h-8 w-8 rounded-lg object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                          {locale === 'ar' ? app.nameAr : app.nameEn}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">{app.publisherName}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              {suggestions.categories.length > 0 && (
-                <div className="border-t border-slate-100 p-2 dark:border-slate-800">
-                  <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">
-                    {t.search.suggestionsCategories}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 px-2 py-1">
-                    {suggestions.categories.map((cat) => (
-                      <Link
-                        key={cat.id}
-                        to={`/search?category=${encodeURIComponent(cat.slug)}`}
-                        onClick={() => setSuggestOpen(false)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-[#38BDF8]"
-                      >
-                        <Icon3D name={cat.slug} size={18} />
-                        <span>{locale === 'ar' ? cat.nameAr : cat.nameEn}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleSearchSubmit}
-                className="w-full border-t border-slate-100 bg-slate-50 py-2 text-center text-xs font-bold text-[#2563EB] hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-[#38BDF8]"
-              >
-                {t.search.viewAll}
-              </button>
-            </div>
-          )}
+          {renderSuggestionsDropdown(false)}
         </div>
 
         {/* Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Mobile Search Toggle (< md) */}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSearchOpen((open) => {
+                const next = !open;
+                setSuggestOpen(next);
+                return next;
+              });
+            }}
+            aria-label={t.search.button}
+            aria-expanded={mobileSearchOpen}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition md:hidden ${
+              mobileSearchOpen
+                ? 'border-[#2563EB] bg-blue-50 text-[#2563EB] dark:border-[#38BDF8] dark:bg-blue-950/60 dark:text-[#38BDF8]'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            {mobileSearchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+          </button>
+
           <button
             type="button"
             onClick={toggleLocale}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            aria-label={t.status.switchLanguage}
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 sm:h-10 sm:w-auto sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <Globe className="h-4 w-4 text-[#2563EB] dark:text-[#38BDF8]" />
             <span className="hidden md:inline">{t.status.switchLanguage}</span>
@@ -218,7 +279,7 @@ export const StoreHeader: React.FC = () => {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? t.status.themeLight : t.status.themeDark}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-[#FACC15]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 sm:h-10 sm:w-10 dark:border-slate-700 dark:bg-slate-800 dark:text-[#FACC15]"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -229,7 +290,7 @@ export const StoreHeader: React.FC = () => {
               type="button"
               onClick={() => setNotifOpen((o) => !o)}
               aria-label={t.notifications.title}
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 sm:h-10 sm:w-10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
@@ -240,7 +301,7 @@ export const StoreHeader: React.FC = () => {
             </button>
 
             {notifOpen && (
-              <div className="absolute end-0 top-12 z-40 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#11192E]">
+              <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-12 sm:w-80 dark:border-slate-700 dark:bg-[#11192E]">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <Icon3D name="notification-bell" size={24} />
@@ -304,7 +365,7 @@ export const StoreHeader: React.FC = () => {
           {isAuthenticated && user ? (
             <Link
               to="/profile"
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#182860] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] dark:bg-[#2563EB]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#182860] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] sm:h-10 sm:px-3.5 dark:bg-[#2563EB]"
             >
               <UserIcon className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
@@ -314,13 +375,55 @@ export const StoreHeader: React.FC = () => {
           ) : (
             <Link
               to="/login"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8]"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#2563EB] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8] sm:h-10 sm:px-4"
             >
               <span>{t.nav.login}</span>
             </Link>
           )}
         </div>
       </div>
+
+      {/* Expandable Full-Width Mobile Search Row (< md) */}
+      {mobileSearchOpen && (
+        <div className="border-t border-slate-200/75 bg-white/95 px-3 py-2.5 md:hidden dark:border-slate-800 dark:bg-[#0B1224]/95">
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute start-3.5 top-3 h-4 w-4 text-slate-400" />
+              <input
+                ref={mobileInputRef}
+                type="search"
+                value={query}
+                onFocus={() => setSuggestOpen(true)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSuggestOpen(true);
+                }}
+                placeholder={t.search.placeholder}
+                aria-label={t.search.placeholder}
+                className="h-10 w-full rounded-full border border-slate-200 bg-slate-100/85 ps-10 pe-9 text-sm text-slate-900 focus:border-[#2563EB] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-white dark:focus:bg-slate-900"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute end-3 top-3 text-slate-400 hover:text-slate-600"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="shrink-0 rounded-full bg-[#2563EB] px-4 py-2 text-xs font-bold text-white"
+            >
+              {t.search.button}
+            </button>
+          </form>
+
+          {renderSuggestionsDropdown(true)}
+        </div>
+      )}
     </header>
   );
 };

@@ -39,9 +39,9 @@ export const StoreLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
         )}
 
-        <div className="mx-auto flex max-w-7xl">
+        <div className="mx-auto flex w-full max-w-7xl">
           <StoreSidebar />
-          <main className="min-w-0 flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-12">
+          <main className="min-w-0 flex-1 overflow-x-hidden px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6 lg:pb-12">
             {children}
             <Footer />
           </main>

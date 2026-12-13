@@ -93,7 +93,7 @@ export const HomePage: React.FC = () => {
 
       {/* Asymmetric Editorial Hero Stage + Living PWA Canvas */}
       {activeBanner && (
-        <section className="animate-fade-up relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#0F1B44] via-[#182860] to-[#2563EB] p-6 text-white shadow-xl sm:p-8 lg:p-10">
+        <section className="animate-fade-up relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br from-[#0F1B44] via-[#182860] to-[#2563EB] p-5 text-white shadow-xl sm:rounded-[2rem] sm:p-8 lg:p-10">
           {/* Precision atmospheric layers */}
           <div
             className="pointer-events-none absolute inset-0 opacity-20"
@@ -112,9 +112,9 @@ export const HomePage: React.FC = () => {
           <span className="pointer-events-none absolute bottom-4 start-4 h-3 w-3 border-b-2 border-s-2 border-white/30" />
           <span className="pointer-events-none absolute bottom-4 end-4 h-3 w-3 border-b-2 border-e-2 border-white/30" />
 
-          <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-8">
             {/* Editorial Copy (7 columns) */}
-            <div className="space-y-4 lg:col-span-7">
+            <div className="min-w-0 space-y-4 lg:col-span-7">
               <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold backdrop-blur-md">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#FACC15]" />
                 <span className="text-[#FACC15]">{t.home.featuredBadge}</span>
@@ -177,7 +177,7 @@ export const HomePage: React.FC = () => {
 
             {/* Living Software Canvas Mockup (5 columns) */}
             {bApp && (
-              <div className="lg:col-span-5">
+              <div className="min-w-0 lg:col-span-5">
                 <Link
                   to={`/apps/${bApp.slug}`}
                   className="group block overflow-hidden rounded-2xl border border-white/20 bg-[#0A1330]/75 shadow-2xl backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-[#38BDF8]/60"
@@ -357,7 +357,7 @@ export const HomePage: React.FC = () => {
                     <Link
                       key={app.id}
                       to={`/apps/${app.slug}`}
-                      className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/85 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:shadow-md active:scale-[0.99] dark:border-slate-800 dark:bg-[#11192E]/95"
+                      className="group flex w-full min-w-0 items-center gap-3.5 rounded-2xl border border-slate-200/85 bg-white/95 p-3.5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:shadow-md active:scale-[0.99] dark:border-slate-800 dark:bg-[#11192E]/95"
                     >
                       <span
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-black ${rankBadgeStyle}`}
@@ -416,11 +416,11 @@ export const HomePage: React.FC = () => {
         const staggerClass = sectionIndex <= 1 ? 'stagger-1' : sectionIndex === 2 ? 'stagger-2' : 'stagger-3';
 
         return (
-          <section key={section.id} className={`animate-fade-up ${staggerClass} space-y-4`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Icon3D name={sectionIconMap[section.sectionType] || 'featured'} size={34} />
-                <h2 className="font-display text-lg font-extrabold text-[#182860] sm:text-xl dark:text-white">
+          <section key={section.id} className={`animate-fade-up ${staggerClass} min-w-0 space-y-4`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Icon3D name={sectionIconMap[section.sectionType] || 'featured'} size={34} className="shrink-0" />
+                <h2 className="truncate font-display text-base font-extrabold text-[#182860] sm:text-xl dark:text-white">
                   {locale === 'ar' ? section.titleAr : section.titleEn}
                 </h2>
               </div>

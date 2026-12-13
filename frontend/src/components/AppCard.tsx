@@ -71,27 +71,27 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
   return (
     <article
       onClick={() => navigate(`/apps/${app.slug}`)}
-      className="group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white/95 p-4 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#2563EB]/45 hover:shadow-lg dark:border-slate-800 dark:bg-[#11192E]/95"
+      className="group relative flex w-full min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-white/95 p-4 shadow-xs transition duration-200 hover:-translate-y-1 hover:border-[#2563EB]/45 hover:shadow-lg dark:border-slate-800 dark:bg-[#11192E]/95"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#FACC15] opacity-0 transition group-hover:opacity-100" />
-      <div>
+      <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <img
               src={app.iconUrl || '/logo-icon.png'}
               alt={title}
               loading="lazy"
-              className="h-14 w-14 shrink-0 rounded-2xl bg-slate-100 object-cover shadow-sm ring-1 ring-slate-200/60 dark:bg-slate-800 dark:ring-slate-700"
+              className="h-12 w-12 shrink-0 rounded-2xl bg-slate-100 object-cover shadow-sm ring-1 ring-slate-200/60 sm:h-14 sm:w-14 dark:bg-slate-800 dark:ring-slate-700"
             />
-            <div className="min-w-0">
-              <h3 className="line-clamp-1 text-base font-bold text-slate-900 group-hover:text-[#2563EB] dark:text-white dark:group-hover:text-[#38BDF8]">
+            <div className="min-w-0 flex-1">
+              <h3 className="line-clamp-1 text-sm font-bold text-slate-900 group-hover:text-[#2563EB] sm:text-base dark:text-white dark:group-hover:text-[#38BDF8]">
                 {title}
               </h3>
               <p className="line-clamp-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                 {app.publisherName}
               </p>
               {categoryName && (
-                <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="mt-1 inline-block max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {categoryName}
                 </span>
               )}
