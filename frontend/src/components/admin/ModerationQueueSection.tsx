@@ -13,6 +13,7 @@ import {
 import { useLocale } from '../../contexts/LocaleContext';
 import { apiClient } from '../../services/api';
 import type { ApiEnvelope } from '../../types/api';
+import { AppIcon } from '../AppIcon';
 import { extractApiError } from './adminTypes';
 
 interface SubmissionItem {
@@ -230,8 +231,8 @@ export const SubmissionsReviewSection: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <img
-                      src={item.iconUrl || '/brand/pwa-store-icon.svg'}
+                    <AppIcon
+                      src={item.iconUrl}
                       alt={item.nameAr}
                       className="h-14 w-14 rounded-2xl border border-slate-200 object-cover dark:border-slate-700"
                     />

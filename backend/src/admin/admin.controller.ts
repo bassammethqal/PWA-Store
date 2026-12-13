@@ -33,7 +33,7 @@ import {
   UpdateReviewVisibilityDto,
   UpdateStoreSettingsDto,
 } from './dto/admin.dtos';
-import { RejectReasonDto } from '../developers/dto/developer.dtos';
+import { RejectReasonDto, ValidateManifestDto } from '../developers/dto/developer.dtos';
 
 @ApiTags('Admin Console')
 @ApiBearerAuth()
@@ -69,6 +69,12 @@ export class AdminController {
       page: page ? Number(page) : 1,
       perPage: perPage ? Number(perPage) : 20,
     });
+  }
+
+  @RequirePermissions('apps.manage')
+  @Post('apps/inspect-manifest')
+  inspectManifest(@Body() dto: ValidateManifestDto) {
+    return this.adminService.inspectManifest(dto.manifestUrl);
   }
 
   @RequirePermissions('apps.manage')

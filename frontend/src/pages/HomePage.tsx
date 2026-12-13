@@ -11,6 +11,7 @@ import {
   Star,
 } from 'lucide-react';
 import { AppCard } from '../components/AppCard';
+import { AppIcon } from '../components/AppIcon';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useLocale } from '../contexts/LocaleContext';
 import { fetchHomepageData, prefetchRoute } from '../lib/prefetch';
@@ -188,8 +189,8 @@ export const HomePage: React.FC = () => {
                   <div className="space-y-3.5 p-4">
                     <div className="flex items-center gap-3.5">
                       <div className="relative shrink-0">
-                        <img
-                          src={bApp.iconUrl || '/logo-icon.png'}
+                        <AppIcon
+                          src={bApp.iconUrl}
                           alt=""
                           decoding="async"
                           fetchPriority="high"
@@ -498,8 +499,8 @@ export const HomePage: React.FC = () => {
                       >
                         {idx + 1}
                       </span>
-                      <img
-                        src={app.iconUrl || '/logo-icon.png'}
+                      <AppIcon
+                        src={app.iconUrl}
                         alt=""
                         loading="lazy"
                         decoding="async"

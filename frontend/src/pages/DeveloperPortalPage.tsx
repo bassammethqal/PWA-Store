@@ -18,6 +18,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { AppIcon } from '../components/AppIcon';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useAuth } from '../contexts/AuthContext';
 import { useLocale } from '../contexts/LocaleContext';
@@ -253,6 +254,7 @@ export const DeveloperPortalPage: React.FC = () => {
           ...prev,
           nameEn: prev.nameEn || m.name || m.shortName || '',
           appUrl: prev.appUrl || m.startUrl || '',
+          manifestUrl: (m as { resolvedManifestUrl?: string }).resolvedManifestUrl || prev.manifestUrl,
           iconUrl: prev.iconUrl || m.iconUrl || '',
           shortDescriptionEn: prev.shortDescriptionEn || m.description?.slice(0, 280) || '',
         }));
@@ -278,7 +280,7 @@ export const DeveloperPortalPage: React.FC = () => {
       const fd = new FormData();
       fd.append('file', file);
       const res = await apiClient.post<ApiEnvelope<{ url: string }>>(`/storage/upload?folder=${folder}`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: { 'Content-Type': undefined },
       });
       const url = res.data?.data?.url;
       if (url) {
@@ -700,10 +702,10 @@ export const DeveloperPortalPage: React.FC = () => {
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-100 p-4 sm:flex-row sm:items-center dark:border-slate-800"
               >
                 <div className="flex items-start gap-3">
-                  <img
-                    src={app.iconUrl || '/logo-icon.png'}
+                  <AppIcon
+                    src={app.iconUrl}
                     alt=""
-                    className="h-12 w-12 shrink-0 rounded-2xl object-cover"
+                    className="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-slate-200 dark:ring-slate-700"
                   />
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -933,13 +935,35 @@ export const DeveloperPortalPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block font-bold">{isAr ? 'الأيقونة (رابط HTTPS أو رفع ملف PNG/WebP/JPG)' : 'App Icon'}</label>
+                <label className="mb-1 block font-bold">
+                  {isAr ? 'الأيقونة (رابط صورة أو manifest.json أو رفع ملف)' : 'App Icon (image URL, manifest.json, or upload)'}
+                </label>
                 <div className="flex items-center gap-2">
-                  <input type="url" value={appForm.iconUrl} onChange={(e) => setAppForm((p) => ({ ...p, iconUrl: e.target.value }))} placeholder="https://..." className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-900" />
+                  <AppIcon
+                    src={appForm.iconUrl}
+                    alt={appForm.nameEn || 'Preview'}
+                    className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-white object-cover dark:border-slate-700"
+                  />
+                  <input
+                    type="url"
+                    value={appForm.iconUrl}
+                    onChange={(e) => setAppForm((p) => ({ ...p, iconUrl: e.target.value }))}
+                    placeholder="https://.../icon.png أو https://.../manifest.json"
+                    className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-900"
+                  />
                   <label className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 px-3 font-bold hover:bg-slate-100 dark:border-slate-700">
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingAsset ? '...' : isAr ? 'رفع' : 'Upload'}</span>
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && void handleUploadImage(e.target.files[0], 'icons')} />
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleUploadImage(f, 'icons');
+                      }}
+                    />
                   </label>
                 </div>
               </div>
@@ -950,7 +974,16 @@ export const DeveloperPortalPage: React.FC = () => {
                   <label className="inline-flex cursor-pointer items-center gap-1 font-bold text-[#2563EB]">
                     <Upload className="h-3.5 w-3.5" />
                     <span>{isAr ? 'رفع لقطة' : 'Upload screenshot'}</span>
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && void handleUploadImage(e.target.files[0], 'screenshots')} />
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleUploadImage(f, 'screenshots');
+                      }}
+                    />
                   </label>
                 </div>
                 <textarea rows={2} value={appForm.screenshotsText} onChange={(e) => setAppForm((p) => ({ ...p, screenshotsText: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-900" />

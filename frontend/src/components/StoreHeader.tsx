@@ -7,6 +7,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { prefetchRoute } from '../lib/prefetch';
 import { fetchWithCache } from '../lib/queryCache';
 import { apiClient } from '../services/api';
+import { AppIcon } from './AppIcon';
 import { Icon3D } from './icons3d/Icon3D';
 import type { ApiEnvelope, AppCardItem, CategoryItem, NotificationItem } from '../types/api';
 
@@ -155,8 +156,8 @@ export const StoreHeader: React.FC = () => {
                 }}
                 className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <img
-                  src={app.iconUrl || '/logo-icon.png'}
+                <AppIcon
+                  src={app.iconUrl}
                   alt=""
                   loading="lazy"
                   decoding="async"

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   ApplicationStatus,
@@ -15,6 +16,7 @@ import {
 import * as crypto from 'node:crypto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ManifestValidatorService } from './manifest-validator.service';
 import {
   CreateApplicationDto,
   CreateDeveloperRequestDto,
@@ -27,6 +29,7 @@ export class DevelopersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly manifestValidator?: ManifestValidatorService,
   ) {}
 
   private slugify(text: string): string {
@@ -366,6 +369,9 @@ export class DevelopersService {
 
     const slug = await this.ensureUniqueSlug(dto.nameEn);
     const releaseDate = dto.releaseDate ? new Date(dto.releaseDate) : new Date();
+    const resolvedIconUrl = this.manifestValidator
+      ? await this.manifestValidator.resolveAppIconUrl(dto.iconUrl, dto.manifestUrl)
+      : dto.iconUrl?.trim() || null;
 
     const created = await this.prisma.application.create({
       data: {
@@ -381,7 +387,7 @@ export class DevelopersService {
         features: (dto.features ?? []) as Prisma.InputJsonValue,
         appUrl: dto.appUrl.trim(),
         manifestUrl: dto.manifestUrl.trim(),
-        iconUrl: dto.iconUrl?.trim() || null,
+        iconUrl: resolvedIconUrl,
         privacyPolicyUrl: dto.privacyPolicyUrl?.trim() || null,
         currentVersion: dto.version.trim(),
         releaseDate,
@@ -473,6 +479,13 @@ export class DevelopersService {
       }
     }
 
+    const nextIconUrl =
+      dto.iconUrl !== undefined
+        ? this.manifestValidator
+          ? await this.manifestValidator.resolveAppIconUrl(dto.iconUrl, dto.manifestUrl ?? app.manifestUrl)
+          : dto.iconUrl?.trim() || null
+        : undefined;
+
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.categoryIds) {
         await tx.applicationCategory.deleteMany({ where: { applicationId: appId } });
@@ -512,7 +525,7 @@ export class DevelopersService {
           ...(dto.features !== undefined ? { features: dto.features as Prisma.InputJsonValue } : {}),
           ...(dto.appUrl !== undefined ? { appUrl: dto.appUrl.trim() } : {}),
           ...(dto.manifestUrl !== undefined ? { manifestUrl: dto.manifestUrl.trim() } : {}),
-          ...(dto.iconUrl !== undefined ? { iconUrl: dto.iconUrl?.trim() || null } : {}),
+          ...(nextIconUrl !== undefined ? { iconUrl: nextIconUrl } : {}),
           ...(dto.version !== undefined ? { currentVersion: dto.version.trim() } : {}),
           ...(dto.privacyPolicyUrl !== undefined ? { privacyPolicyUrl: dto.privacyPolicyUrl?.trim() || null } : {}),
           ...(dto.supportsOffline !== undefined ? { supportsOffline: dto.supportsOffline } : {}),

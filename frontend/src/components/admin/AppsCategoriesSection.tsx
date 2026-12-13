@@ -10,13 +10,16 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Star,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useLocale } from '../../contexts/LocaleContext';
+import { invalidateQuery } from '../../lib/queryCache';
 import { apiClient } from '../../services/api';
 import type { ApiEnvelope } from '../../types/api';
+import { AppIcon } from '../AppIcon';
 import {
   extractApiError,
   type AdminAppItem,
@@ -33,6 +36,8 @@ export const AppsManagementSection: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [uploadingAsset, setUploadingAsset] = useState(false);
+  const [inspectingManifest, setInspectingManifest] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -53,7 +58,7 @@ export const AppsManagementSection: React.FC = () => {
     featuresText: '',
     appUrl: '',
     manifestUrl: '',
-    iconUrl: '/app-icons/monjez.svg',
+    iconUrl: '',
     privacyPolicyUrl: '',
     version: '1.0.0',
     supportsOffline: true,
@@ -109,7 +114,7 @@ export const AppsManagementSection: React.FC = () => {
       featuresText: '',
       appUrl: '',
       manifestUrl: '',
-      iconUrl: '/app-icons/monjez.svg',
+      iconUrl: '',
       privacyPolicyUrl: '',
       version: '1.0.0',
       supportsOffline: true,
@@ -135,7 +140,7 @@ export const AppsManagementSection: React.FC = () => {
       featuresText: Array.isArray(app.features) ? app.features.join('\n') : '',
       appUrl: app.appUrl,
       manifestUrl: app.manifestUrl,
-      iconUrl: app.iconUrl || '/app-icons/monjez.svg',
+      iconUrl: app.iconUrl === '/app-icons/monjez.svg' ? '' : app.iconUrl || '',
       privacyPolicyUrl: app.privacyPolicyUrl || '',
       version: app.currentVersion,
       supportsOffline: app.supportsOffline,
@@ -148,20 +153,81 @@ export const AppsManagementSection: React.FC = () => {
   };
 
   const handleUpload = async (file: File, folder: 'icons' | 'screenshots') => {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await apiClient.post<ApiEnvelope<{ url: string }>>(`/storage/upload?folder=${folder}`, fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    if (res.data?.success && res.data.data?.url) {
-      if (folder === 'icons') {
-        setForm((p) => ({ ...p, iconUrl: res.data.data!.url }));
-      } else {
+    setUploadingAsset(true);
+    setFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await apiClient.post<ApiEnvelope<{ url: string }>>(`/storage/upload?folder=${folder}`, fd, {
+        headers: { 'Content-Type': undefined },
+      });
+      if (res.data?.success && res.data.data?.url) {
+        if (folder === 'icons') {
+          setForm((p) => ({ ...p, iconUrl: res.data.data!.url }));
+        } else {
+          setForm((p) => ({
+            ...p,
+            screenshots: [...p.screenshots, { imageUrl: res.data.data!.url }].slice(0, 8),
+          }));
+        }
+        setFeedback(locale === 'ar' ? 'تم رفع الصورة بنجاح.' : 'Image uploaded successfully.');
+      }
+    } catch (err) {
+      setFeedback(
+        extractApiError(
+          err,
+          locale === 'ar' ? 'فشل رفع الصورة، تأكد من الصيغة والحجم أو استخدم رابط مباشر' : 'Image upload failed',
+        ),
+      );
+    } finally {
+      setUploadingAsset(false);
+    }
+  };
+
+  const handleInspectManifest = async () => {
+    const target = (form.manifestUrl || form.appUrl).trim();
+    if (!target.startsWith('https://')) {
+      setFeedback(locale === 'ar' ? 'أدخل رابط Manifest أو تطبيق يبدأ بـ https://' : 'Enter a valid https:// URL first');
+      return;
+    }
+    setInspectingManifest(true);
+    setFeedback(null);
+    try {
+      const res = await apiClient.post<
+        ApiEnvelope<{
+          resolvedManifestUrl?: string;
+          name?: string;
+          shortName?: string;
+          description?: string;
+          startUrl?: string;
+          iconUrl?: string;
+          warnings: string[];
+        }>
+      >('/admin/apps/inspect-manifest', { manifestUrl: target });
+      const m = res.data?.data;
+      if (m) {
         setForm((p) => ({
           ...p,
-          screenshots: [...p.screenshots, { imageUrl: res.data.data!.url }].slice(0, 8),
+          manifestUrl: m.resolvedManifestUrl || p.manifestUrl || target,
+          appUrl: p.appUrl || m.startUrl || target,
+          nameEn: p.nameEn || m.name || m.shortName || '',
+          iconUrl: m.iconUrl || p.iconUrl,
+          shortDescriptionEn: p.shortDescriptionEn || m.description?.slice(0, 280) || '',
         }));
+        setFeedback(
+          m.iconUrl
+            ? locale === 'ar'
+              ? 'تم استخراج الأيقونة وبيانات Manifest بنجاح.'
+              : 'Manifest icon & metadata imported.'
+            : locale === 'ar'
+              ? `تحذير: ${m.warnings.join(' · ') || 'لم يتم العثور على أيقونة داخل الملف'}`
+              : m.warnings.join(' · '),
+        );
       }
+    } catch (err) {
+      setFeedback(extractApiError(err, locale === 'ar' ? 'تعذر قراءة ملف Manifest' : 'Manifest inspection failed'));
+    } finally {
+      setInspectingManifest(false);
     }
   };
 
@@ -201,6 +267,8 @@ export const AppsManagementSection: React.FC = () => {
         setFeedback(locale === 'ar' ? 'تمت إضافة التطبيق بنجاح.' : 'Application created.');
       }
       setModalOpen(false);
+      invalidateQuery('storefront:');
+      invalidateQuery('apps:');
       await loadApps();
     } catch (err) {
       setFeedback(extractApiError(err, locale === 'ar' ? 'فشل حفظ التطبيق' : 'Failed to save application'));
@@ -346,8 +414,8 @@ export const AppsManagementSection: React.FC = () => {
                 <tr key={app.id}>
                   <td className="py-3">
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={app.iconUrl || '/brand/pwa-store-icon.svg'}
+                      <AppIcon
+                        src={app.iconUrl}
                         alt={app.nameAr}
                         className="h-9 w-9 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
                       />
@@ -510,14 +578,31 @@ export const AppsManagementSection: React.FC = () => {
                 placeholder="https://app.example.com/"
                 className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
               />
-              <input
-                required
-                type="url"
-                value={form.manifestUrl}
-                onChange={(e) => setForm({ ...form, manifestUrl: e.target.value })}
-                placeholder="https://app.example.com/manifest.webmanifest"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
-              />
+              <div className="flex gap-2 sm:col-span-2">
+                <input
+                  required
+                  type="url"
+                  value={form.manifestUrl}
+                  onChange={(e) => setForm({ ...form, manifestUrl: e.target.value })}
+                  placeholder="https://app.example.com/manifest.json"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
+                />
+                <button
+                  type="button"
+                  disabled={inspectingManifest}
+                  onClick={() => void handleInspectManifest()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#182860] px-3 py-2 text-xs font-bold text-[#FACC15] hover:bg-[#1E3A8A] disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {inspectingManifest
+                      ? '...'
+                      : locale === 'ar'
+                        ? 'جلب الأيقونة من Manifest'
+                        : 'Fetch from Manifest'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -572,22 +657,32 @@ export const AppsManagementSection: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  {locale === 'ar' ? 'أيقونة التطبيق (رابط أو رفع)' : 'App Icon'}
+                  {locale === 'ar'
+                    ? 'أيقونة التطبيق (رفع ملف أو رابط مباشر أو manifest.json)'
+                    : 'App Icon (upload, direct URL, or manifest.json)'}
                 </label>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
+                  <AppIcon
+                    src={form.iconUrl}
+                    alt={form.nameEn || 'Preview'}
+                    className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-white object-cover dark:border-slate-700"
+                  />
                   <input
                     value={form.iconUrl}
                     onChange={(e) => setForm({ ...form, iconUrl: e.target.value })}
+                    placeholder="https://.../icon.png أو .../manifest.json"
                     className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-[#0B1224] dark:text-white"
                   />
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">
                     <Upload className="h-3.5 w-3.5" />
+                    <span>{uploadingAsset ? '...' : locale === 'ar' ? 'رفع' : 'Upload'}</span>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = '';
                         if (f) void handleUpload(f, 'icons');
                       }}
                     />
@@ -603,10 +698,11 @@ export const AppsManagementSection: React.FC = () => {
                   {locale === 'ar' ? `إضافة صورة (${form.screenshots.length}/8)` : `Upload (${form.screenshots.length}/8)`}
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
+                      e.target.value = '';
                       if (f) void handleUpload(f, 'screenshots');
                     }}
                   />

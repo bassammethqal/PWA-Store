@@ -5,6 +5,7 @@ import { useFavorites } from '../contexts/FavoritesContext';
 import { useLocale } from '../contexts/LocaleContext';
 import { prefetchRoute } from '../lib/prefetch';
 import type { AppCardItem } from '../types/api';
+import { AppIcon } from './AppIcon';
 
 interface AppCardProps {
   app: AppCardItem;
@@ -49,8 +50,8 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#FACC15] via-[#38BDF8] to-[#2563EB] opacity-0 transition group-hover:opacity-100" />
         <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-2xl bg-slate-100 shadow-xs ring-1 ring-slate-200/60 dark:bg-slate-800 dark:ring-slate-700">
-          <img
-            src={app.iconUrl || '/logo-icon.png'}
+          <AppIcon
+            src={app.iconUrl}
             alt={title}
             loading="lazy"
             decoding="async"
@@ -86,8 +87,8 @@ export const AppCard: React.FC<AppCardProps> = ({ app, compact = false, onAuthRe
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <img
-              src={app.iconUrl || '/logo-icon.png'}
+            <AppIcon
+              src={app.iconUrl}
               alt={title}
               loading="lazy"
               decoding="async"

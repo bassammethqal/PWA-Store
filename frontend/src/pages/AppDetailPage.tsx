@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppCard } from '../components/AppCard';
+import { AppIcon } from '../components/AppIcon';
 import { Icon3D } from '../components/icons3d/Icon3D';
 import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
@@ -191,9 +192,10 @@ export const AppDetailPage: React.FC = () => {
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/85 bg-white p-6 shadow-sm sm:p-7 dark:border-slate-800 dark:bg-[#11192E]">
         <div className="pointer-events-none absolute -top-16 -end-16 h-48 w-48 rounded-full bg-[#38BDF8]/12 blur-3xl dark:bg-[#2563EB]/20" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start">
-          <img
-            src={app.iconUrl || '/logo-icon.png'}
+          <AppIcon
+            src={app.iconUrl}
             alt={name}
+            loading="eager"
             decoding="async"
             fetchPriority="high"
             className="h-24 w-24 shrink-0 rounded-3xl object-cover shadow-md ring-1 ring-slate-200 dark:ring-slate-700"

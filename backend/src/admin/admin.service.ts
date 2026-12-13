@@ -16,6 +16,7 @@ import {
   SubmissionStatus,
 } from '@prisma/client';
 import { MemoryCacheService } from '../common/cache/memory-cache.service';
+import { ManifestValidatorService } from '../developers/manifest-validator.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -69,7 +70,15 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly cache?: MemoryCacheService,
+    @Optional() private readonly manifestValidator?: ManifestValidatorService,
   ) {}
+
+  async inspectManifest(manifestUrl: string) {
+    if (!this.manifestValidator) {
+      throw new BadRequestException('Manifest validator is unavailable');
+    }
+    return this.manifestValidator.inspectManifest(manifestUrl);
+  }
 
   private async logActivity(
     actorId: string,
@@ -368,6 +377,11 @@ export class AdminService {
     const slug = existingSlug ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     const isPublished = dto.isPublished ?? true;
     const version = dto.version || '1.0.0';
+    const resolvedIconUrl = this.manifestValidator
+      ? await this.manifestValidator.resolveAppIconUrl(dto.iconUrl, dto.manifestUrl)
+      : dto.iconUrl && dto.iconUrl !== '/app-icons/monjez.svg'
+        ? dto.iconUrl
+        : null;
 
     const created = await this.prisma.$transaction(async (tx) => {
       const app = await tx.application.create({
@@ -384,7 +398,7 @@ export class AdminService {
           features: dto.features?.map(stripHtml) ?? [],
           appUrl: dto.appUrl,
           manifestUrl: dto.manifestUrl,
-          iconUrl: dto.iconUrl ?? '/app-icons/monjez.svg',
+          iconUrl: resolvedIconUrl,
           privacyPolicyUrl: dto.privacyPolicyUrl ?? null,
           currentVersion: version,
           releaseDate: new Date(),
@@ -448,6 +462,15 @@ export class AdminService {
       }
     }
 
+    const nextIconUrl =
+      dto.iconUrl !== undefined
+        ? this.manifestValidator
+          ? await this.manifestValidator.resolveAppIconUrl(dto.iconUrl, dto.manifestUrl ?? existing.manifestUrl)
+          : dto.iconUrl && dto.iconUrl !== '/app-icons/monjez.svg'
+            ? dto.iconUrl
+            : null
+        : undefined;
+
     return this.prisma.$transaction(async (tx) => {
       if (dto.categoryIds) {
         await tx.applicationCategory.deleteMany({ where: { applicationId: appId } });
@@ -489,7 +512,7 @@ export class AdminService {
           features: dto.features !== undefined ? dto.features.map(stripHtml) : undefined,
           appUrl: dto.appUrl,
           manifestUrl: dto.manifestUrl,
-          iconUrl: dto.iconUrl,
+          iconUrl: nextIconUrl,
           privacyPolicyUrl: dto.privacyPolicyUrl,
           supportsOffline: dto.supportsOffline,
           isPwaInstallable: dto.isPwaInstallable,
