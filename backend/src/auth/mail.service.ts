@@ -22,8 +22,21 @@ export class MailService {
     }
   }
 
+  private getFrontendBaseUrl(): string {
+    const configured = this.config.get<string>('FRONTEND_URL')?.trim();
+    if (configured) return configured.replace(/\/+$/, '');
+
+    const vercelProd = this.config.get<string>('VERCEL_PROJECT_PRODUCTION_URL')?.trim();
+    if (vercelProd) return `https://${vercelProd}`;
+
+    const vercelUrl = this.config.get<string>('VERCEL_URL')?.trim();
+    if (vercelUrl) return `https://${vercelUrl}`;
+
+    return 'http://localhost:5173';
+  }
+
   async sendVerificationEmail(to: string, token: string): Promise<void> {
-    const frontendUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:5173';
+    const frontendUrl = this.getFrontendBaseUrl();
     const verifyUrl = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
     const subject = 'تأكيد البريد الإلكتروني — PWA Store';
     const html = `
@@ -37,7 +50,7 @@ export class MailService {
   }
 
   async sendPasswordResetEmail(to: string, token: string): Promise<void> {
-    const frontendUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:5173';
+    const frontendUrl = this.getFrontendBaseUrl();
     const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
     const subject = 'استعادة كلمة المرور — PWA Store';
     const html = `

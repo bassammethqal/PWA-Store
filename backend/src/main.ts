@@ -18,10 +18,24 @@ async function bootstrap() {
 
   const isProd = process.env.NODE_ENV === 'production';
   const rawOrigins = process.env.CORS_ALLOWED_ORIGINS || '';
-  const allowedOrigins = rawOrigins
-    .split(',')
-    .map((o) => o.trim())
-    .filter((o) => o.length > 0 && (!isProd || o !== '*'));
+  const envOrigins = [
+    process.env.FRONTEND_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : undefined,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ].filter((o): o is string => Boolean(o && o.trim()));
+
+  const allowedOrigins = Array.from(
+    new Set([
+      ...rawOrigins
+        .split(',')
+        .map((o) => o.trim())
+        .filter((o) => o.length > 0 && (!isProd || o !== '*')),
+      ...envOrigins,
+    ]),
+  );
 
   app.enableCors({
     origin: isProd ? allowedOrigins : allowedOrigins.length > 0 ? allowedOrigins : true,
