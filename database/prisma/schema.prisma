@@ -1,0 +1,723 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum DeveloperRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  HIDDEN
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum ImageDeviceType {
+  MOBILE
+  TABLET
+  DESKTOP
+}
+
+enum ReportTargetType {
+  REVIEW
+  APPLICATION
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  DEVELOPER_REQUEST_APPROVED
+  DEVELOPER_REQUEST_REJECTED
+  APP_APPROVED
+  APP_REJECTED
+  APP_CHANGES_REQUESTED
+  UPDATE_APPROVED
+  UPDATE_REJECTED
+  FAVORITE_APP_UPDATED
+  REVIEW_REPLY
+  ADMIN_BROADCAST
+  SYSTEM
+}
+
+enum DevicePlatform {
+  WEB
+  ANDROID
+  IOS
+  DESKTOP
+  OTHER
+}
+
+enum InstallationEventType {
+  INSTALL_CLICKED
+  APP_OPENED
+  INSTALLED_CONFIRMED
+}
+
+enum BannerPlacement {
+  HERO
+  MID_PAGE
+  AD_SLOT_RESERVED
+}
+
+enum HomepageSectionType {
+  FEATURED
+  RECOMMENDED
+  MOST_DOWNLOADED
+  TOP_RATED
+  NEWEST
+  RECENTLY_UPDATED
+  GAMES
+  CATEGORIES
+  CUSTOM
+  AD_SLOT_RESERVED
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+// ============================================================================
+// 1. Users, Profiles, Auth Sessions & Tokens
+// ============================================================================
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique @db.VarChar(255)
+  username        String    @unique @db.VarChar(60)
+  passwordHash    String?   @map("password_hash") @db.VarChar(255)
+  googleId        String?   @unique @map("google_id") @db.VarChar(128)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  isActive        Boolean   @default(true) @map("is_active")
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  profile            Profile?
+  authSessions       AuthSession[]
+  verificationTokens VerificationToken[]
+  userRoles          UserRole[]          @relation("UserAssignedRoles")
+  assignedRoles      UserRole[]          @relation("RoleAssignedBy")
+  developerProfile   DeveloperProfile?
+  developerRequests  DeveloperRequest[]  @relation("DeveloperRequestApplicant")
+  reviewedDevReqs    DeveloperRequest[]  @relation("DeveloperRequestReviewer")
+  appSubmissions     ApplicationSubmission[] @relation("AppSubmissionAuthor")
+  reviewedAppSubs    ApplicationSubmission[] @relation("AppSubmissionReviewer")
+  updateSubmissions  UpdateSubmission[]  @relation("UpdateSubmissionAuthor")
+  reviewedUpdates    UpdateSubmission[]  @relation("UpdateSubmissionReviewer")
+  reviews            Review[]
+  reviewReplies      Review[]            @relation("ReviewRepliedBy")
+  favorites          Favorite[]
+  notifications      Notification[]
+  notificationTokens NotificationToken[]
+  installationEvents InstallationEvent[]
+  pageViews          PageView[]
+  reportsFiled       Report[]            @relation("ReportReporter")
+  reportsResolved    Report[]            @relation("ReportResolver")
+  adminActivityLogs  AdminActivityLog[]
+  updatedSettings    AppSetting[]
+
+  @@index([isActive])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Profile {
+  userId          String   @id @map("user_id") @db.Uuid
+  firstName       String   @map("first_name") @db.VarChar(100)
+  lastName        String   @map("last_name") @db.VarChar(100)
+  avatarUrl       String?  @map("avatar_url") @db.VarChar(500)
+  phone           String?  @db.VarChar(30)
+  bio             String?  @db.Text
+  country         String?  @db.VarChar(100)
+  city            String?  @db.VarChar(100)
+  preferredLocale String   @default("ar") @map("preferred_locale") @db.VarChar(10)
+  preferredTheme  String   @default("light") @map("preferred_theme") @db.VarChar(10)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @map("refresh_token_hash") @db.VarChar(255)
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model VerificationToken {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime?        @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+// ============================================================================
+// 2. RBAC: Roles, Permissions & Assignments
+// ============================================================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(64)
+  nameAr      String   @map("name_ar") @db.VarChar(100)
+  nameEn      String   @map("name_en") @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(100)
+  group       String   @db.VarChar(64)
+  nameAr      String   @map("name_ar") @db.VarChar(120)
+  nameEn      String   @map("name_en") @db.VarChar(120)
+  description String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@index([group])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedBy String?  @map("assigned_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user           User  @relation("UserAssignedRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role           Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedByUser User? @relation("RoleAssignedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// ============================================================================
+// 3. Developers & Onboarding Requests
+// ============================================================================
+
+model DeveloperProfile {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  displayName  String   @map("display_name") @db.VarChar(150)
+  studioName   String?  @map("studio_name") @db.VarChar(150)
+  contactEmail String?  @map("contact_email") @db.VarChar(255)
+  websiteUrl   String?  @map("website_url") @db.VarChar(500)
+  socialLinks  Json?    @map("social_links")
+  bio          String?  @db.Text
+  isVerified   Boolean  @default(false) @map("is_verified")
+  isSuspended  Boolean  @default(false) @map("is_suspended")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@index([isVerified, isSuspended])
+  @@map("developer_profiles")
+}
+
+model DeveloperRequest {
+  id              String                 @id @default(uuid()) @db.Uuid
+  userId          String                 @map("user_id") @db.Uuid
+  displayName     String                 @map("display_name") @db.VarChar(150)
+  studioName      String?                @map("studio_name") @db.VarChar(150)
+  contactEmail    String                 @map("contact_email") @db.VarChar(255)
+  phone           String?                @db.VarChar(30)
+  websiteUrl      String?                @map("website_url") @db.VarChar(500)
+  socialLinks     Json?                  @map("social_links")
+  bio             String                 @db.Text
+  status          DeveloperRequestStatus @default(PENDING)
+  rejectionReason String?                @map("rejection_reason") @db.Text
+  reviewedBy      String?                @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?              @map("reviewed_at") @db.Timestamptz(6)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User  @relation("DeveloperRequestApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("DeveloperRequestReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("developer_requests")
+}
+
+// ============================================================================
+// 4. Categories, Applications, Versions & Submissions
+// ============================================================================
+
+model Category {
+  id            String   @id @default(uuid()) @db.Uuid
+  parentId      String?  @map("parent_id") @db.Uuid
+  nameAr        String   @map("name_ar") @db.VarChar(120)
+  nameEn        String   @map("name_en") @db.VarChar(120)
+  slug          String   @unique @db.VarChar(140)
+  descriptionAr String?  @map("description_ar") @db.Text
+  descriptionEn String?  @map("description_en") @db.Text
+  icon3dUrl     String?  @map("icon_3d_url") @db.VarChar(500)
+  sortOrder     Int      @default(0) @map("sort_order")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent                Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children              Category[]            @relation("CategoryTree")
+  applicationCategories ApplicationCategory[]
+
+  @@index([parentId])
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model Application {
+  id                     String            @id @default(uuid()) @db.Uuid
+  developerId            String            @map("developer_id") @db.Uuid
+  publisherName          String            @map("publisher_name") @db.VarChar(150)
+  nameAr                 String            @map("name_ar") @db.VarChar(160)
+  nameEn                 String            @map("name_en") @db.VarChar(160)
+  slug                   String            @unique @db.VarChar(180)
+  shortDescriptionAr     String            @map("short_description_ar") @db.VarChar(300)
+  shortDescriptionEn     String?           @map("short_description_en") @db.VarChar(300)
+  descriptionAr          String?           @map("description_ar") @db.Text
+  descriptionEn          String?           @map("description_en") @db.Text
+  features               Json?
+  appUrl                 String            @map("app_url") @db.VarChar(500)
+  manifestUrl            String            @map("manifest_url") @db.VarChar(500)
+  iconUrl                String?           @map("icon_url") @db.VarChar(500)
+  privacyPolicyUrl       String?           @map("privacy_policy_url") @db.VarChar(500)
+  currentVersion         String            @default("1.0.0") @map("current_version") @db.VarChar(40)
+  releaseDate            DateTime?         @map("release_date") @db.Timestamptz(6)
+  lastUpdatedAt          DateTime?         @map("last_updated_at") @db.Timestamptz(6)
+  status                 ApplicationStatus @default(DRAFT)
+  isPublished            Boolean           @default(false) @map("is_published")
+  isFeatured             Boolean           @default(false) @map("is_featured")
+  isSponsored            Boolean           @default(false) @map("is_sponsored") // Reserved for future ad/sponsored feature
+  supportsOffline        Boolean           @default(false) @map("supports_offline")
+  isPwaInstallable       Boolean           @default(true) @map("is_pwa_installable")
+  installClicksCount     Int               @default(0) @map("install_clicks_count")
+  confirmedInstallsCount Int               @default(0) @map("confirmed_installs_count")
+  viewsCount             Int               @default(0) @map("views_count")
+  ratingAverage          Decimal           @default(0) @map("rating_average") @db.Decimal(3, 2)
+  reviewsCount           Int               @default(0) @map("reviews_count")
+  rejectionReason        String?           @map("rejection_reason") @db.Text
+  deletedAt              DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  developer           DeveloperProfile       @relation(fields: [developerId], references: [id], onDelete: Restrict)
+  categories          ApplicationCategory[]
+  images              ApplicationImage[]
+  versions            ApplicationVersion[]
+  submissions         ApplicationSubmission[]
+  updateSubmissions   UpdateSubmission[]
+  reviews             Review[]
+  favorites           Favorite[]
+  installationEvents  InstallationEvent[]
+  pageViews           PageView[]
+  banners             Banner[]
+  homepageSectionApps HomepageSectionApp[]
+  reports             Report[]
+
+  @@index([developerId, status])
+  @@index([status, isPublished, isFeatured])
+  @@index([installClicksCount])
+  @@index([ratingAverage])
+  @@index([lastUpdatedAt])
+  @@index([createdAt])
+  @@map("applications")
+}
+
+model ApplicationCategory {
+  applicationId String  @map("application_id") @db.Uuid
+  categoryId    String  @map("category_id") @db.Uuid
+  isPrimary     Boolean @default(false) @map("is_primary")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  category    Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([applicationId, categoryId])
+  @@index([categoryId])
+  @@map("application_categories")
+}
+
+model ApplicationImage {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @map("application_id") @db.Uuid
+  imageUrl      String          @map("image_url") @db.VarChar(500)
+  caption       String?         @db.VarChar(200)
+  deviceType    ImageDeviceType @default(MOBILE) @map("device_type")
+  sortOrder     Int             @default(0) @map("sort_order")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, sortOrder])
+  @@map("application_images")
+}
+
+model ApplicationVersion {
+  id                String   @id @default(uuid()) @db.Uuid
+  applicationId     String   @map("application_id") @db.Uuid
+  versionNumber     String   @map("version_number") @db.VarChar(40)
+  appUrl            String   @map("app_url") @db.VarChar(500)
+  manifestUrl       String   @map("manifest_url") @db.VarChar(500)
+  releaseNotesAr    String?  @map("release_notes_ar") @db.Text
+  releaseNotesEn    String?  @map("release_notes_en") @db.Text
+  fixesImprovements String?  @map("fixes_improvements") @db.Text
+  releaseDate       DateTime @map("release_date") @db.Timestamptz(6)
+  isCurrent         Boolean  @default(false) @map("is_current")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, versionNumber])
+  @@index([applicationId, isCurrent])
+  @@map("application_versions")
+}
+
+model ApplicationSubmission {
+  id              String           @id @default(uuid()) @db.Uuid
+  applicationId   String           @map("application_id") @db.Uuid
+  submittedBy     String           @map("submitted_by") @db.Uuid
+  payloadSnapshot Json             @map("payload_snapshot")
+  status          SubmissionStatus @default(PENDING)
+  reviewerId      String?          @map("reviewer_id") @db.Uuid
+  decisionNote    String?          @map("decision_note") @db.Text
+  reviewedAt      DateTime?        @map("reviewed_at") @db.Timestamptz(6)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author      User        @relation("AppSubmissionAuthor", fields: [submittedBy], references: [id], onDelete: Cascade)
+  reviewer    User?       @relation("AppSubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([status, createdAt])
+  @@map("application_submissions")
+}
+
+model UpdateSubmission {
+  id                String           @id @default(uuid()) @db.Uuid
+  applicationId     String           @map("application_id") @db.Uuid
+  submittedBy       String           @map("submitted_by") @db.Uuid
+  versionNumber     String           @map("version_number") @db.VarChar(40)
+  appUrl            String           @map("app_url") @db.VarChar(500)
+  manifestUrl       String?          @map("manifest_url") @db.VarChar(500)
+  releaseDate       DateTime         @map("release_date") @db.Timestamptz(6)
+  changelogAr       String           @map("changelog_ar") @db.Text
+  changelogEn       String?          @map("changelog_en") @db.Text
+  fixesImprovements String?          @map("fixes_improvements") @db.Text
+  status            SubmissionStatus @default(PENDING)
+  reviewerId        String?          @map("reviewer_id") @db.Uuid
+  decisionNote      String?          @map("decision_note") @db.Text
+  reviewedAt        DateTime?        @map("reviewed_at") @db.Timestamptz(6)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author      User        @relation("UpdateSubmissionAuthor", fields: [submittedBy], references: [id], onDelete: Cascade)
+  reviewer    User?       @relation("UpdateSubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, status])
+  @@index([status, createdAt])
+  @@map("update_submissions")
+}
+
+// ============================================================================
+// 5. Reviews, Favorites & Reports
+// ============================================================================
+
+model Review {
+  id             String    @id @default(uuid()) @db.Uuid
+  applicationId  String    @map("application_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  rating         Int       @db.SmallInt
+  comment        String?   @db.Text
+  developerReply String?   @map("developer_reply") @db.Text
+  repliedBy      String?   @map("replied_by") @db.Uuid
+  repliedAt      DateTime? @map("replied_at") @db.Timestamptz(6)
+  isHidden       Boolean   @default(false) @map("is_hidden")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repliedByUser User?       @relation("ReviewRepliedBy", fields: [repliedBy], references: [id], onDelete: SetNull)
+  reports       Report[]
+
+  @@unique([applicationId, userId])
+  @@index([applicationId, isHidden, deletedAt])
+  @@map("reviews")
+}
+
+model Favorite {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, applicationId])
+  @@index([applicationId])
+  @@map("favorites")
+}
+
+model Report {
+  id             String           @id @default(uuid()) @db.Uuid
+  reporterId     String?          @map("reporter_id") @db.Uuid
+  targetType     ReportTargetType @map("target_type")
+  reviewId       String?          @map("review_id") @db.Uuid
+  applicationId  String?          @map("application_id") @db.Uuid
+  reason         String           @db.VarChar(255)
+  details        String?          @db.Text
+  status         ReportStatus     @default(PENDING)
+  resolvedBy     String?          @map("resolved_by") @db.Uuid
+  resolutionNote String?          @map("resolution_note") @db.Text
+  resolvedAt     DateTime?        @map("resolved_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reporter    User?        @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolver    User?        @relation("ReportResolver", fields: [resolvedBy], references: [id], onDelete: SetNull)
+  review      Review?      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([status, targetType, createdAt])
+  @@map("reports")
+}
+
+// ============================================================================
+// 6. Notifications & FCM Device Tokens
+// ============================================================================
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType @default(SYSTEM)
+  titleAr   String           @map("title_ar") @db.VarChar(180)
+  titleEn   String?          @map("title_en") @db.VarChar(180)
+  bodyAr    String           @map("body_ar") @db.Text
+  bodyEn    String?          @map("body_en") @db.Text
+  data      Json?
+  actionUrl String?          @map("action_url") @db.VarChar(500)
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model NotificationToken {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  fcmToken   String         @unique @map("fcm_token") @db.VarChar(512)
+  platform   DevicePlatform @default(WEB)
+  deviceName String?        @map("device_name") @db.VarChar(120)
+  isActive   Boolean        @default(true) @map("is_active")
+  lastUsedAt DateTime?      @map("last_used_at") @db.Timestamptz(6)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@map("notification_tokens")
+}
+
+// ============================================================================
+// 7. Analytics, Storefront Curation, Audit Logs & Settings
+// ============================================================================
+
+model InstallationEvent {
+  id            String                @id @default(uuid()) @db.Uuid
+  applicationId String                @map("application_id") @db.Uuid
+  userId        String?               @map("user_id") @db.Uuid
+  eventType     InstallationEventType @map("event_type")
+  platform      DevicePlatform        @default(WEB)
+  ipHash        String?               @map("ip_hash") @db.VarChar(128)
+  userAgent     String?               @map("user_agent") @db.VarChar(500)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, eventType, createdAt])
+  @@index([userId, applicationId])
+  @@map("installation_events")
+}
+
+model PageView {
+  id            String   @id @default(uuid()) @db.Uuid
+  applicationId String?  @map("application_id") @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  path          String   @db.VarChar(300)
+  locale        String   @default("ar") @db.VarChar(10)
+  referrer      String?  @db.VarChar(500)
+  ipHash        String?  @map("ip_hash") @db.VarChar(128)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([createdAt])
+  @@map("page_views")
+}
+
+model Banner {
+  id                  String          @id @default(uuid()) @db.Uuid
+  titleAr             String          @map("title_ar") @db.VarChar(160)
+  titleEn             String?         @map("title_en") @db.VarChar(160)
+  subtitleAr          String?         @map("subtitle_ar") @db.VarChar(300)
+  subtitleEn          String?         @map("subtitle_en") @db.VarChar(300)
+  imageUrl            String?         @map("image_url") @db.VarChar(500)
+  targetApplicationId String?         @map("target_application_id") @db.Uuid
+  targetUrl           String?         @map("target_url") @db.VarChar(500)
+  placement           BannerPlacement @default(HERO)
+  sortOrder           Int             @default(0) @map("sort_order")
+  isActive            Boolean         @default(true) @map("is_active")
+  startsAt            DateTime?       @map("starts_at") @db.Timestamptz(6)
+  endsAt              DateTime?       @map("ends_at") @db.Timestamptz(6)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  targetApplication Application? @relation(fields: [targetApplicationId], references: [id], onDelete: SetNull)
+
+  @@index([isActive, placement, sortOrder])
+  @@map("banners")
+}
+
+model HomepageSection {
+  id          String              @id @default(uuid()) @db.Uuid
+  key         String              @unique @db.VarChar(64)
+  titleAr     String              @map("title_ar") @db.VarChar(140)
+  titleEn     String              @map("title_en") @db.VarChar(140)
+  sectionType HomepageSectionType @map("section_type")
+  sortOrder   Int                 @default(0) @map("sort_order")
+  isVisible   Boolean             @default(true) @map("is_visible")
+  config      Json?
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  applications HomepageSectionApp[]
+
+  @@index([isVisible, sortOrder])
+  @@map("homepage_sections")
+}
+
+model HomepageSectionApp {
+  sectionId     String @map("section_id") @db.Uuid
+  applicationId String @map("application_id") @db.Uuid
+  sortOrder     Int    @default(0) @map("sort_order")
+
+  section     HomepageSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  application Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, applicationId])
+  @@index([sectionId, sortOrder])
+  @@map("homepage_section_apps")
+}
+
+model AdminActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.VarChar(120)
+  entityType String   @map("entity_type") @db.VarChar(80)
+  entityId   String?  @map("entity_id") @db.VarChar(80)
+  metadata   Json?
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("admin_activity_logs")
+}
+
+model AppSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updatedByUser User? @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("app_settings")
+}

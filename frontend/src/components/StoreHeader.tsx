@@ -1,0 +1,326 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bell, CheckCheck, Globe, Moon, Search, Sun, User as UserIcon, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useLocale } from '../contexts/LocaleContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { apiClient } from '../services/api';
+import { Icon3D } from './icons3d/Icon3D';
+import type { ApiEnvelope, AppCardItem, CategoryItem, NotificationItem } from '../types/api';
+
+export const StoreHeader: React.FC = () => {
+  const { locale, toggleLocale, t } = useLocale();
+  const { isDark, toggleTheme } = useTheme();
+  const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
+
+  const [query, setQuery] = useState('');
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ apps: AppCardItem[]; categories: CategoryItem[] }>({
+    apps: [],
+    categories: [],
+  });
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+
+    apiClient
+      .get<ApiEnvelope<{ items: NotificationItem[]; unreadCount: number }>>('/notifications')
+      .then((res) => {
+        if (res.data?.success && res.data.data) {
+          setNotifications(res.data.data.items);
+          setUnreadCount(res.data.data.unreadCount);
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSuggestions({ apps: [], categories: [] });
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      apiClient
+        .get<ApiEnvelope<{ apps: AppCardItem[]; categories: CategoryItem[] }>>('/apps/suggest', {
+          params: { q: trimmed },
+        })
+        .then((res) => {
+          if (res.data?.success && res.data.data) {
+            setSuggestions(res.data.data);
+          }
+        })
+        .catch(() => {});
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSuggestOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSuggestOpen(false);
+    navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+  };
+
+  const handleMarkRead = async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    setUnreadCount((c) => Math.max(0, c - 1));
+    await apiClient.patch(`/notifications/${id}/read`).catch(() => {});
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+    await apiClient.post('/notifications/read-all').catch(() => {});
+  };
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B1224]/85">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        {/* Brand */}
+        <Link to="/" className="flex shrink-0 items-center gap-2.5">
+          <img src="/logo-icon.png" alt="PWA Store" className="h-9 w-9 object-contain" />
+          <div className="hidden sm:block">
+            <span className="block text-base font-extrabold leading-tight text-[#182860] dark:text-white">
+              {t.brand.name}
+            </span>
+            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {t.brand.subtitle}
+            </span>
+          </div>
+        </Link>
+
+        {/* Search with Live Suggestions */}
+        <div ref={searchBoxRef} className="relative flex-1 max-w-xl">
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+            <Search className="pointer-events-none absolute start-3.5 h-4 w-4 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onFocus={() => setSuggestOpen(true)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSuggestOpen(true);
+              }}
+              placeholder={t.search.placeholder}
+              aria-label={t.search.placeholder}
+              className="h-10 w-full rounded-full border border-slate-200/90 bg-slate-100/75 ps-10 pe-9 text-sm text-slate-900 shadow-2xs transition placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900 dark:focus:ring-[#38BDF8]/15"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute end-3 text-slate-400 hover:text-slate-600"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </form>
+
+          {suggestOpen && (suggestions.apps.length > 0 || suggestions.categories.length > 0) && (
+            <div className="absolute start-0 end-0 top-12 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#11192E]">
+              {suggestions.apps.length > 0 && (
+                <div className="p-2">
+                  <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">{t.search.suggestionsApps}</p>
+                  {suggestions.apps.map((app) => (
+                    <Link
+                      key={app.id}
+                      to={`/apps/${app.slug}`}
+                      onClick={() => setSuggestOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <img
+                        src={app.iconUrl || '/logo-icon.png'}
+                        alt=""
+                        className="h-8 w-8 rounded-lg object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                          {locale === 'ar' ? app.nameAr : app.nameEn}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">{app.publisherName}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              {suggestions.categories.length > 0 && (
+                <div className="border-t border-slate-100 p-2 dark:border-slate-800">
+                  <p className="px-2.5 py-1 text-[11px] font-bold text-slate-400">
+                    {t.search.suggestionsCategories}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 px-2 py-1">
+                    {suggestions.categories.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        to={`/search?category=${encodeURIComponent(cat.slug)}`}
+                        onClick={() => setSuggestOpen(false)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-[#38BDF8]"
+                      >
+                        <Icon3D name={cat.slug} size={18} />
+                        <span>{locale === 'ar' ? cat.nameAr : cat.nameEn}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSearchSubmit}
+                className="w-full border-t border-slate-100 bg-slate-50 py-2 text-center text-xs font-bold text-[#2563EB] hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-[#38BDF8]"
+              >
+                {t.search.viewAll}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={toggleLocale}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <Globe className="h-4 w-4 text-[#2563EB] dark:text-[#38BDF8]" />
+            <span className="hidden md:inline">{t.status.switchLanguage}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? t.status.themeLight : t.status.themeDark}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-[#FACC15]"
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          {/* Notifications Bell */}
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((o) => !o)}
+              aria-label={t.notifications.title}
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F59E0B] px-1 text-[10px] font-extrabold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute end-0 top-12 z-40 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#11192E]">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Icon3D name="notification-bell" size={24} />
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      {t.notifications.title}
+                    </span>
+                  </div>
+                  {unreadCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#38BDF8]"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      <span>{t.notifications.markAllRead}</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">{t.notifications.allRead}</span>
+                  )}
+                </div>
+
+                <div className="max-h-80 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="flex flex-col items-center px-4 py-8 text-center">
+                      <Icon3D name="empty-notifications" size={56} />
+                      <p className="mt-2 text-xs font-medium text-slate-500">{t.notifications.empty}</p>
+                    </div>
+                  ) : (
+                    notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          void handleMarkRead(n.id);
+                          if (n.actionUrl) {
+                            setNotifOpen(false);
+                            navigate(n.actionUrl);
+                          }
+                        }}
+                        className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-start transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
+                          !n.isRead ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
+                        }`}
+                      >
+                        <Icon3D name="notification-bell" size={28} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                            {locale === 'ar' ? n.titleAr : n.titleEn || n.titleAr}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
+                            {locale === 'ar' ? n.bodyAr : n.bodyEn || n.bodyAr}
+                          </p>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {isAuthenticated && user ? (
+            <Link
+              to="/profile"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[#182860] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#1E3A8A] dark:bg-[#2563EB]"
+            >
+              <UserIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {user.profile?.firstName || user.username}
+              </span>
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-xs font-bold text-white shadow-xs hover:bg-[#1D4ED8]"
+            >
+              <span>{t.nav.login}</span>
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
